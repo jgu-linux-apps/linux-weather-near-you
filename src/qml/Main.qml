@@ -1,0 +1,277 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Window
+import "components"
+import "views"
+
+ApplicationWindow {
+    id: win
+    readonly property var ws: App.windowState()
+    width: ws.width
+    height: ws.height
+    minimumWidth: 980
+    minimumHeight: 640
+    visible: true
+    title: tr("app.title")
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
+    font.family: Theme.uiFont
+
+    property string page: "now"
+    onPageChanged: {
+        if (page === "storm") mapView.mapLayer = "storm"
+        else if (page === "map" && mapView.mapLayer === "storm") mapView.mapLayer = "precip"
+    }
+    property string devDialog: ""      // --dialog (development screenshots)
+    property string devSky: ""         // --sky: show another backdrop (development screenshots, data unchanged)
+    // animations run only when allowed in the app and the system, and the window can be seen
+    // (a focused window is on screen even if Wayland's frame-callback heuristics say otherwise)
+    readonly property bool animating: App.animations && System.animations && (System.exposed || active)
+                                      && visibility !== Window.Minimized && visibility !== Window.Hidden
+    readonly property bool isDark: Theme.dark
+    onDevDialogChanged: {
+        if (devDialog === "location") locDialog.open()
+        else if (devDialog === "loccard") titleBar.openLocationCard()
+        else if (devDialog === "menu") titleBar.openMenu()
+        else if (devDialog) { settingsDialog.about = devDialog === "about"; settingsDialog.open() }
+    }
+    readonly property bool rounded: visibility !== Window.Maximized && visibility !== Window.FullScreen
+    property size normalSize: Qt.size(ws.width, ws.height)
+    function tr(k) { return App.lang, App.t(k) }
+    function toggleMaximized() { visibility === Window.Maximized ? showNormal() : showMaximized() }
+    function toggleFullScreen() { visibility === Window.FullScreen ? showNormal() : showFullScreen() }
+
+    Binding { target: Theme; property: "dark"; value: App.theme === "dark" || (App.theme === "system" && System.dark) }
+    Binding { target: Theme; property: "animate"; value: win.animating }
+    readonly property string skyNow: win.devSky || (App.view.current && App.view.current.sky) || "clouds"
+    // 24 frames/s only where motion is fast (rain, snow) and only while you work in this window
+    Binding { target: Theme; property: "fps"
+              value: win.active && (win.skyNow === "rain" || win.skyNow === "storm" || win.skyNow === "snow") ? 24 : 12 }
+    Timer {                       // the animation clock: stops with `animating`, so a hidden window costs nothing
+        interval: Math.round(1000 / Theme.fps)
+        repeat: true
+        running: win.animating
+        onTriggered: Theme.t += interval / 1000
+    }
+    Component.onCompleted: {
+        if (System.fonts.indexOf("Outfit") >= 0) Theme.displayFont = "Outfit"
+        if (System.fonts.indexOf("Ubuntu Sans") < 0) Theme.uiFont = "Ubuntu"
+        if (ws.maximized) showMaximized()
+    }
+    onWidthChanged: if (rounded) normalSize = Qt.size(width, height)
+    onHeightChanged: if (rounded) normalSize = Qt.size(width, height)
+    onClosing: (close) => {
+        App.saveWindowState(normalSize.width, normalSize.height, visibility === Window.Maximized)
+        if (App.closeToTray) {
+            close.accepted = false
+            if (System.trayAvailable()) win.hide()           // keeps running in the top bar
+            else trayMissing.open()                          // never vanish without a way back
+            return
+        }
+        Qt.quit()
+    }
+
+    Shortcut { sequences: [StandardKey.Refresh, "Ctrl+R"]; onActivated: App.refreshNow() }
+    Shortcut { sequence: "F11"; onActivated: win.toggleFullScreen() }
+    Shortcut { sequence: "Ctrl+L"; onActivated: locDialog.open() }
+    Shortcut { sequence: "Ctrl+1"; onActivated: win.page = "now" }
+    Shortcut { sequence: "Ctrl+2"; onActivated: win.page = "h48" }
+    Shortcut { sequence: "Ctrl+3"; onActivated: win.page = "d14" }
+    Shortcut { sequence: "Ctrl+4"; onActivated: win.page = "map" }
+    Shortcut { sequence: "Ctrl+5"; onActivated: win.page = "storm" }
+    Shortcut { sequences: [StandardKey.Quit]; onActivated: Qt.quit() }
+
+    // ---- rounded frame: the backdrop, title bar and footer round their own corners (no extra
+    // render pass over the whole window); the content stays inside the margins
+    Item {
+        id: frame
+        anchors.fill: parent
+
+        SkyBackground {
+            anchors.fill: parent
+            cornerRadius: win.rounded ? Theme.windowRadius : 0
+            objectName: "sky"
+            sky: win.skyNow
+        }
+
+        TitleBar {
+            id: titleBar
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            window: win
+            page: win.page
+            onPageRequested: (p) => win.page = p
+            onLocationClicked: locDialog.open()
+            onSettingsClicked: { settingsDialog.about = false; settingsDialog.open() }
+            onAboutClicked: { settingsDialog.about = true; settingsDialog.open() }
+        }
+
+        ColumnLayout {
+            anchors { left: parent.left; right: parent.right; top: titleBar.bottom; bottom: footer.top
+                      leftMargin: 20; rightMargin: 20; topMargin: 16; bottomMargin: 14 }
+            spacing: 12
+
+            // location problems first: they decide what the forecast is for
+            Banner {
+                Layout.fillWidth: true
+                visible: App.location.low === true
+                severity: "warning"
+                title: App.location.lowTitle || ""
+                body: App.location.lowBody || ""
+                actionText: App.location.confirmText || win.tr("loc.pick")
+                secondText: App.location.confirmText ? win.tr("loc.other") : ""
+                onAction: App.location.confirmText ? App.confirmNearbyPlace() : locDialog.open()
+                onSecond: locDialog.open()
+            }
+            Banner {
+                Layout.fillWidth: true
+                visible: (App.location.error || "").length > 0 && !App.location.known
+                severity: App.location.known ? "warning" : "error"
+                title: App.location.error || ""
+                body: (App.location.isLast ? win.tr("loc.last") + ": " + (App.location.coords || "") + ". " : "") + win.tr("loc.err.hint")
+                actionText: win.tr("loc.pick")
+                secondText: App.location.errorKind === "disabled" ? "" : win.tr("loc.refresh")
+                onAction: locDialog.open()
+                onSecond: App.relocate()
+            }
+            Banner {                       // severe weather in the next hours (forecast based)
+                Layout.fillWidth: true
+                readonly property var al: (App.view.alerts || [])
+                visible: al.length > 0
+                severity: "warning"
+                title: al.length ? al.map(a => a.title).join(" · ") : ""
+                body: al.length ? al[0].body : ""
+                actionText: al.length && al[0].kind === "storm" ? win.tr("nav.storm") : ""
+                onAction: win.page = "storm"
+            }
+            Banner {
+                Layout.fillWidth: true
+                readonly property var st: App.view.status || ({})
+                visible: (st.text || "").length > 0 && st.kind !== "loading"
+                severity: st.severity || "info"
+                body: st.text || ""
+                actionText: st.kind === "stale" ? "" : win.tr("st.retry")
+                onAction: App.refreshNow()
+            }
+
+            // content
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                // empty state: no place yet, or first download running
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    visible: !App.view.hasData
+                    spacing: 14
+                    BusyIndicator { running: parent.visible && (App.busy || !App.location.known && App.location.mode === "auto" && !App.location.error)
+                                    Layout.alignment: Qt.AlignHCenter }
+                    Text {
+                        text: App.location.known ? ((App.view.status && App.view.status.text) || win.tr("st.loading"))
+                                                 : (App.location.title || "")
+                        color: Theme.fg2
+                        font.family: Theme.displayFont; font.pixelSize: 18
+                        horizontalAlignment: Text.AlignHCenter
+                        Layout.maximumWidth: 520; wrapMode: Text.WordWrap
+                    }
+                    AuroraButton {
+                        visible: !App.location.known
+                        primary: true
+                        text: win.tr("loc.pick")
+                        Layout.alignment: Qt.AlignHCenter
+                        onClicked: locDialog.open()
+                    }
+                }
+
+                NowView {
+                    anchors.fill: parent
+                    onDayClicked: (i) => { daysView.sel = i; win.page = "d14" }
+                    onOpenMap: (layer) => { mapView.mapLayer = layer; win.page = "map" }
+                    visible: App.view.hasData === true
+                    opacity: win.page === "now" ? 1 : 0
+                    enabled: win.page === "now"
+                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+                HoursView {
+                    anchors.fill: parent
+                    visible: App.view.hasData === true && opacity > 0
+                    opacity: win.page === "h48" ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+                MapView {
+                    id: mapView
+                    objectName: "mapView"
+                    anchors.fill: parent
+                    visible: App.view.hasData === true && opacity > 0
+                    opacity: win.page === "map" || win.page === "storm" ? 1 : 0
+                    // "Storms" is the map on its storm layer; picking another layer there means the map tab
+                    onMapLayerChanged: {
+                        if (mapLayer !== "storm" && win.page === "storm") win.page = "map"
+                        else if (mapLayer === "storm" && win.page === "map") win.page = "storm"
+                    }
+                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+                DaysView {
+                    id: daysView
+                    anchors.fill: parent
+                    visible: App.view.hasData === true && opacity > 0
+                    opacity: win.page === "d14" ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+            }
+        }
+
+        Footer { id: footer; window: win; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    }
+
+    Rectangle {          // hairline window border (no compositor shadow for frameless windows)
+        anchors.fill: parent
+        visible: win.rounded
+        radius: Theme.windowRadius
+        color: "transparent"
+        border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0.2, 0.15, 0.45, 0.18)
+    }
+
+    // ---- resize handles (frameless window)
+    component Edge: MouseArea {
+        property int edges
+        hoverEnabled: true
+        enabled: win.rounded
+        acceptedButtons: Qt.LeftButton
+        onPressed: win.startSystemResize(edges)
+    }
+    Edge { edges: Qt.LeftEdge; cursorShape: Qt.SizeHorCursor; width: 6; anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 12 } }
+    Edge { edges: Qt.RightEdge; cursorShape: Qt.SizeHorCursor; width: 6; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 12 } }
+    Edge { edges: Qt.TopEdge; cursorShape: Qt.SizeVerCursor; height: 5; anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12 } }
+    Edge { edges: Qt.BottomEdge; cursorShape: Qt.SizeVerCursor; height: 6; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12 } }
+    Edge { edges: Qt.LeftEdge | Qt.TopEdge; cursorShape: Qt.SizeFDiagCursor; width: 12; height: 12; anchors { left: parent.left; top: parent.top } }
+    Edge { edges: Qt.RightEdge | Qt.TopEdge; cursorShape: Qt.SizeBDiagCursor; width: 12; height: 12; anchors { right: parent.right; top: parent.top } }
+    Edge { edges: Qt.LeftEdge | Qt.BottomEdge; cursorShape: Qt.SizeBDiagCursor; width: 12; height: 12; anchors { left: parent.left; bottom: parent.bottom } }
+    Edge { edges: Qt.RightEdge | Qt.BottomEdge; cursorShape: Qt.SizeFDiagCursor; width: 12; height: 12; anchors { right: parent.right; bottom: parent.bottom } }
+
+    Popup {
+        id: trayMissing
+        objectName: "trayMissing"
+        parent: Overlay.overlay
+        modal: true
+        width: Math.min(480, win.width - 40)
+        x: (win.width - width) / 2; y: 90
+        padding: 20
+        background: Rectangle { radius: 18; color: Theme.popup; border.color: Theme.glassLine }
+        Overlay.modal: Rectangle { color: Qt.rgba(0.05, 0.05, 0.12, 0.35) }
+        contentItem: ColumnLayout {
+            spacing: 12
+            Text { text: win.tr("tray.missing.title"); color: Theme.fg; font.family: Theme.displayFont; font.pixelSize: 19 }
+            Text { text: win.tr("tray.missing.body"); color: Theme.fg2; font.family: Theme.uiFont; font.pixelSize: 13
+                   wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: 8
+                AuroraButton { text: win.tr("tray.missing.keep"); onClicked: trayMissing.close() }
+                AuroraButton { text: win.tr("tray.missing.quit"); primary: true; onClicked: Qt.quit() }
+            }
+        }
+    }
+    LocationDialog { id: locDialog; parent: Overlay.overlay }
+    SettingsDialog { id: settingsDialog; parent: Overlay.overlay }
+}

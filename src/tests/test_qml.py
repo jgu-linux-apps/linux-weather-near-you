@@ -1,0 +1,339 @@
+"""The real QML window, offscreen, with a fake provider/locator: theme, language, units, animation
+gating, close-to-tray without a tray host, chart geometry with gaps. Needs PySide6 + Qt Quick modules.
+
+Run under an isolated session bus:  dbus-run-session -- python3 -m unittest tests.test_qml
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
+
+try:
+    from PySide6.QtCore import QEventLoop, QUrl
+    from PySide6.QtGui import QWindow
+    from PySide6.QtQml import QJSEngine, QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickWindow  # noqa: F401
+    from PySide6.QtWidgets import QApplication
+except ImportError:  # pragma: no cover
+    QApplication = None
+
+from test_backend import FakeLocator, FakeProvider  # noqa: E402
+
+with open(os.path.join(HERE, "fixtures", "openmeteo_krakow.json"), encoding="utf-8") as _f:
+    FIXTURE = json.load(_f)
+
+
+@unittest.skipIf(QApplication is None, "PySide6 not installed")
+class Window(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import qtapp
+        cls.app = qtapp.app()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["WNY_HOME"] = self.tmp.name
+        from weathernear.backend import Backend
+        from weathernear.cache import ForecastCache
+        from weathernear.config import Settings
+        from weathernear.system import System
+        self.provider = FakeProvider()
+        self.locators = []
+        # tests never use the network: the map's grid (81 points = 81 API calls) and radar are "offline"
+        from weathernear import http as _http, maps as _maps
+        self._real = (_maps.fetch_grid, _maps.radar_frames)
+
+        def offline(*a, **k):
+            raise _http.NetworkError("offline (test)")
+        _maps.fetch_grid = offline
+        _maps.radar_frames = offline
+
+        def factory(fix, err):
+            self.locators.append(FakeLocator(fix, err))
+            return self.locators[-1]
+        self.settings = Settings(os.path.join(self.tmp.name, "settings.json"))
+        self.b = Backend(settings=self.settings, cache=ForecastCache(os.path.join(self.tmp.name, "c")),
+                         provider=self.provider, locator_factory=factory)
+        self.system = System(ROOT)
+        self.engine = QQmlApplicationEngine()
+        self.engine.rootContext().setContextProperty("App", self.b)
+        self.engine.rootContext().setContextProperty("System", self.system)
+        self.engine.load(QUrl.fromLocalFile(os.path.join(ROOT, "qml", "Main.qml")))
+        self.assertTrue(self.engine.rootObjects(), "Main.qml failed to load")
+        self.win = self.engine.rootObjects()[0]
+        self.system.watch(self.win)
+        self.b.start()
+        self.b.useCoordinates("49.299, 19.9489", "Zakopane")
+        self.assertTrue(self.wait(lambda: self.b.view.get("hasData")))
+
+    def tearDown(self):
+        from weathernear import maps as _maps
+        _maps.fetch_grid, _maps.radar_frames = self._real
+        self.b.shutdown()
+        self.b.setCloseToTray(False)
+        self.win.hide()
+        # destroy the QML side while App/System (Python objects) are still alive
+        from PySide6.QtCore import QCoreApplication, QEvent
+        self.engine.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        self.wait(lambda: False, 0.05)
+        self.tmp.cleanup()
+        os.environ.pop("WNY_HOME", None)
+
+    def wait(self, cond, timeout=3.0):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.app.processEvents(QEventLoop.AllEvents, 30)
+            if cond():
+                return True
+        return False
+
+    def prop(self, name):
+        return self.win.property(name)
+
+    def test_theme_switch_live(self):
+        self.b.setTheme("dark")
+        self.assertTrue(self.wait(lambda: self.prop("isDark") is True))
+        self.b.setTheme("light")
+        self.assertTrue(self.wait(lambda: self.prop("isDark") is False))
+
+    def test_language_switch_live(self):
+        self.assertEqual(self.win.title(), "Pogoda Blisko Ciebie")
+        self.b.setLanguage("en")
+        self.assertTrue(self.wait(lambda: self.win.title() == "Linux Weather Near You"))
+        self.assertEqual(self.b.view["hours"][0]["label"], "Now")
+
+    def test_animations_follow_window_and_setting(self):
+        self.assertTrue(self.wait(lambda: self.prop("animating") is True), "animations should run while visible")
+        self.win.showMinimized()
+        self.assertTrue(self.wait(lambda: self.prop("animating") is False), "minimized → stopped")
+        self.win.showNormal()
+        self.assertTrue(self.wait(lambda: self.prop("animating") is True))
+        self.b.setAnimations(False)
+        self.assertTrue(self.wait(lambda: self.prop("animating") is False), "switched off in Settings → stopped")
+        self.win.hide()
+        self.b.setAnimations(True)
+        self.assertTrue(self.wait(lambda: self.prop("animating") is False), "hidden → stopped")
+
+    def test_close_to_tray_without_tray_keeps_window(self):
+        self.system.trayAvailable = lambda: False          # no StatusNotifier host (as here, isolated bus)
+        self.b.setCloseToTray(True)
+        self.win.close()
+        self.wait(lambda: False, 0.3)
+        self.assertTrue(self.win.isVisible(), "the window must not vanish without a way back")
+        popup = self.win.findChild(object, "trayMissing") or self._find("trayMissing")
+        self.assertIsNotNone(popup)
+        self.assertTrue(popup.property("opened"))
+
+    def test_tiles_page_with_arrows(self):
+        box = self._find("tilesBox")
+        self.assertIsNotNone(box)
+        self.assertEqual(box.property("row"), 0)
+        self.assertEqual(box.property("maxRow"), 1)            # 6 tiles, 2 columns, 2 rows in view
+        from PySide6.QtCore import QMetaObject, Q_ARG
+        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
+        self.assertEqual(box.property("row"), 1)
+        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
+        self.assertEqual(box.property("row"), 1)                # stops at the last page
+        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", -1))
+        self.assertEqual(box.property("row"), 0)
+
+    def test_map_page_opens(self):
+        mv = self._find("mapView")
+        self.assertIsNotNone(mv)
+        self.win.setProperty("page", "map")
+        self.wait(lambda: False, 0.2)
+        mv.setProperty("mapLayer", "wind")
+        self.assertEqual(mv.property("mapLayer"), "wind")
+        self.win.setProperty("page", "storm")                   # the Storms tab is the map on its storm layer
+        self.wait(lambda: False, 0.1)
+        self.assertEqual(mv.property("mapLayer"), "storm")
+        mv.setProperty("mapLayer", "temp")
+        self.assertEqual(self.win.property("page"), "map")
+
+    def _find(self, name):
+        from PySide6.QtCore import QObject
+        return self.win.findChild(QObject, name)
+
+    def test_map_never_shows_negative_zero(self):
+        from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG
+        mv = self._find("mapView")
+
+        def fmt(layer, v):
+            return QMetaObject.invokeMethod(mv, "fmt", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", layer), Q_ARG("QVariant", v))
+        self.assertEqual(fmt("temp", -0.3), "0°")
+        self.assertEqual(fmt("temp", -0.6), "−1°")
+        self.assertEqual(fmt("temp", 2.4), "2°")
+        self.assertEqual(fmt("wind", -0.2), "0 km/h")
+        self.assertEqual(fmt("precip", 1.25), "1,3 mm")
+
+    def test_mouse_wheel_zooms_the_map(self):
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtGui import QGuiApplication, QWheelEvent
+        self.win.setProperty("page", "map")
+        mv = self._find("mapView")
+        self.assertTrue(self.wait(lambda: mv.property("visible")))
+        mv.setProperty("span", 5.0)
+        pos = QPointF(self.win.width() / 2, self.win.height() / 2)
+
+        def wheel(dy):
+            ev = QWheelEvent(pos, self.win.mapToGlobal(pos), QPoint(), QPoint(0, dy), Qt.MouseButton.NoButton,
+                             Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+            QGuiApplication.sendEvent(self.win, ev)
+        wheel(120)                                               # one notch up: closer
+        self.assertEqual(mv.property("span"), 2.5)
+        wheel(120)                                               # right after: ignored (one step at a time)
+        self.assertEqual(mv.property("span"), 2.5)
+        self.wait(lambda: False, 0.6)
+        for _ in range(3):                                       # touchpad: small deltas add up to one notch
+            wheel(-40)
+        self.assertEqual(mv.property("span"), 5.0)
+        self.wait(lambda: False, 0.6)
+        wheel(-120)
+        self.assertEqual(mv.property("span"), 10.0)
+
+    def test_about_and_settings_dialog(self):
+        self.win.setProperty("devDialog", "about")
+        dlg = self._find("settingsDialog")
+        self.assertTrue(self.wait(lambda: dlg.property("opened")))
+        from PySide6.QtCore import QObject
+        title = [o for o in dlg.findChildren(QObject, "dialogTitle")]
+        self.assertTrue(title and title[0].property("text") == "Linux Weather Near You")
+        # centred in the window
+        self.assertAlmostEqual(dlg.property("x") + dlg.property("width") / 2, self.win.width() / 2, delta=2)
+        dlg.setProperty("about", False)
+        self.assertTrue(self.wait(lambda: title[0].property("text") == "Ustawienia"))
+
+    def test_main_menu_is_aurora_and_nothing_elided(self):
+        self.win.setProperty("devDialog", "menu")
+        menu = self._find("mainMenu")
+        self.assertTrue(self.wait(lambda: menu.property("opened")))
+        from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG
+        from PySide6.QtQuick import QQuickItem
+        n = menu.property("count")
+        self.assertEqual(n, 8)                                   # 6 items + 2 separators
+        width = menu.property("width")
+        for i in range(n):
+            it = QMetaObject.invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem), Q_ARG(int, i))
+            # every row fits: the menu is as wide as its widest item (no "Ustal lokalizację ponow…")
+            self.assertLessEqual(it.property("implicitWidth") + 12, width + 0.5)
+        # opens leftwards from the ☰ button (its right edge under the button, not off the window)
+        self.assertLess(menu.property("x"), 0)
+        menu.setProperty("visible", False)
+        self.win.setProperty("devDialog", "")
+
+    def test_views_and_units(self):
+        for page in ("h48", "d14", "now"):
+            self.win.setProperty("page", page)
+            self.wait(lambda: False, 0.2)
+        self.b.setTempUnit("f")
+        self.b.setWindUnit("mph")
+        self.wait(lambda: False, 0.2)
+        self.assertEqual(self.b.view["units"]["temp"], "°F")
+        img = self.win.grabWindow()
+        self.assertFalse(img.isNull())
+
+
+@unittest.skipIf(QApplication is None, "PySide6 not installed")
+class ChartGeometry(unittest.TestCase):
+    """qml/components/charts.js in a plain JS engine: gaps for missing values, no made-up points."""
+
+    @classmethod
+    def setUpClass(cls):
+        import qtapp
+        cls.app = qtapp.app()
+        cls.js = QJSEngine()
+        with open(os.path.join(ROOT, "qml", "components", "charts.js"), encoding="utf-8") as f:
+            r = cls.js.evaluate(f.read().replace(".pragma library", ""))
+        assert not r.isError(), r.toString()
+
+    def ev(self, expr):
+        v = self.js.evaluate(expr)
+        self.assertFalse(v.isError(), v.toString())
+        return v.toVariant()
+
+    def test_gap_splits_line(self):
+        d = self.ev("line([1,2,null,4,5,6], i=>i*10, v=>100-v*10)")
+        self.assertEqual(d.count("M"), 2)                 # two segments, nothing drawn across the gap
+        self.assertNotIn("20.0", d.split("M")[1])         # x=20 (the missing value) is never used
+
+    def test_all_missing(self):
+        self.assertEqual(self.ev("line([null,null,undefined], i=>i, v=>v)"), "")
+        self.assertEqual(self.ev("bars([null,0,null], i=>i, v=>v, 10, 2)"), "")
+        self.assertTrue(self.ev("range([[null,null]],0,1)")["empty"])
+
+    def test_monotone_curve_stays_within_values(self):
+        d = self.ev("line([0,10,10,0], i=>i*10, v=>100-v)")
+        ys = [float(t) for t in d.replace("M", " ").replace("C", " ").split()[1::2]]
+        self.assertGreaterEqual(min(ys), 90 - 1e-6)         # never above the highest value (y=90)
+        self.assertLessEqual(max(ys), 100 + 1e-6)
+
+    def test_ticks(self):
+        self.assertEqual(self.ev("ticks(-3.2, 7.9, 5)"), [-2, 0, 2, 4, 6])
+
+
+@unittest.skipIf(QApplication is None, "PySide6 not installed")
+class TrayMenu(unittest.TestCase):
+    """Quit / Show from the tray menu reach the app (Qt fallback; the Ayatana one is checked by hand)."""
+
+    def test_qt_menu_actions(self):
+        import qtapp
+        qtapp.app()
+        from weathernear.backend import Backend
+        from weathernear.cache import ForecastCache
+        from weathernear.config import Settings
+        from weathernear.tray import Tray
+        with tempfile.TemporaryDirectory() as d:
+            b = Backend(settings=Settings(os.path.join(d, "s.json")), cache=ForecastCache(d),
+                        provider=FakeProvider(), locator_factory=lambda f, e: FakeLocator(f, e))
+            tray = Tray(b, prefer_ayatana=False)
+            self.assertEqual(tray.kind, "qt")
+            got = []
+            tray.quitRequested.connect(lambda: got.append("quit"))
+            tray.showWindow.connect(lambda: got.append("show"))
+            impl = tray.impl
+            b.setLanguage("en")                       # menu is updated in place, never re-created
+            self.assertIs(tray.impl, impl)
+            self.assertEqual(impl.a_quit.text(), "Quit")
+            self.assertEqual(impl.sub_days[3].title(), "Forecast: 3 days")
+            self.assertEqual(len(impl.day_rows[7]), 7)
+            impl.a_show.trigger()
+            impl.a_quit.trigger()
+            self.assertEqual(got, ["show", "quit"])
+            tray.hide()
+            b.shutdown()
+
+
+@unittest.skipIf(QApplication is None, "PySide6 not installed")
+class TrayIcon(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import qtapp
+        cls.app = qtapp.app()
+        from PySide6.QtGui import QFontDatabase
+        QFontDatabase.addApplicationFont(os.path.join(ROOT, "fonts", "Outfit-wght.ttf"))
+
+    def test_icon_has_digits(self):
+        from weathernear.tray import render_icon
+        for size in (16, 22, 32):
+            img = render_icon("−12", "snow", size).toImage()
+            opaque = sum(1 for x in range(size) for y in range(size) if img.pixelColor(x, y).alpha() > 128)
+            self.assertGreater(opaque, size * size * 0.15, size)   # digits cover a good part of the icon
+
+    def test_no_data_no_number(self):
+        from weathernear.tray import render_icon
+        img = render_icon(None, None, 22).toImage()
+        self.assertTrue(all(img.pixelColor(x, y).alpha() == 0 for x in range(22) for y in range(22)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,37 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: linux-weather-near-you
+Source: https://github.com/jgu-linux-apps/linux-weather-near-you
+
+Files: *
+Copyright: 2026 JGu
+License: WeatherNearYou-Freeware-NoMods
+ Free to use and to redistribute unmodified, free of charge.
+ Modification is not allowed. Full text: /usr/share/doc/linux-weather-near-you/LICENSE
+
+Files: data/places.tsv.gz
+Copyright: GeoNames (https://www.geonames.org/)
+License: CC-BY-4.0
+ Town names and positions from GeoNames cities1000, reduced to name, position,
+ country and population (tools/build_places.py). Used offline to name the town
+ around a location fix. https://creativecommons.org/licenses/by/4.0/
+
+Files: data/basemap.json.gz
+Copyright: Natural Earth (https://www.naturalearthdata.com/)
+License: public-domain
+ Land, lakes, coastline and country borders from Natural Earth 10m, simplified and
+ cut into 2-degree cells (tools/build_basemap.py). Natural Earth data is in the public domain.
+
+Files: fonts/Outfit-wght.ttf
+Copyright: 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+License: OFL-1.1
+ Full text: /usr/share/linux-weather-near-you/fonts/OFL-Outfit.txt
+
+Comment: Weather data is loaded at runtime from Open-Meteo (https://open-meteo.com/,
+ data CC BY 4.0, free API for non-commercial use). Place search uses the Open-Meteo
+ geocoding API (GeoNames data, CC BY 4.0). Optional place names come from Nominatim
+ (© OpenStreetMap contributors, ODbL), only when the user turns this on. Location comes
+ from the system's GeoClue service. Radar images for the map come from RainViewer (https://www.rainviewer.com/,
+ "Weather data by RainViewer"). Lightning comes from EUMETSAT (MTG Lightning Imager,
+ Accumulated Flash Area, © EUMETSAT) through the public EUMETView WMS. Apart from data/places.tsv.gz and data/basemap.json.gz
+ (above), none of this
+ data is shipped in this package.

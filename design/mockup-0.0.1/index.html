@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Near You · Aurora mockup 0.0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700&family=Ubuntu+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ───────── Aurora tokens (light) ───────── */
+:root{
+  --font-display:"Outfit",system-ui,sans-serif;
+  --font-ui:"Ubuntu Sans","Ubuntu",system-ui,sans-serif;
+  --page:#e9e7f3;
+  --fg:#1f1a3a; --fg2:rgba(31,26,58,.66); --fg3:rgba(31,26,58,.45);
+  --glass:rgba(255,255,255,.56); --glass-strong:rgba(255,255,255,.74);
+  --glass-line:rgba(255,255,255,.75); --hair:rgba(31,26,58,.08);
+  --title:rgba(255,255,255,.46);
+  --accent:#6d4dff; --accent2:#22b8e6; --grad:linear-gradient(90deg,#7c5cff,#22b8e6);
+  --temp:#ff7a45; --feels:#c2410c; --rain:#3b82f6; --wind:#0d9488; --cloud:#64748b;
+  --shadow:0 30px 80px rgba(60,40,140,.25),0 2px 10px rgba(60,40,140,.12);
+  --card-shadow:0 8px 30px rgba(80,60,180,.10);
+}
+[data-theme=dark]{
+  --page:#05060c;
+  --fg:#ecebff; --fg2:rgba(236,235,255,.70); --fg3:rgba(236,235,255,.45);
+  --glass:rgba(255,255,255,.055); --glass-strong:rgba(255,255,255,.09);
+  --glass-line:rgba(255,255,255,.09); --hair:rgba(255,255,255,.07);
+  --title:rgba(10,12,24,.35);
+  --accent:#22d3ee; --accent2:#a855f7; --grad:linear-gradient(90deg,#a855f7,#22d3ee);
+  --temp:#fb923c; --feels:#fdba74; --rain:#60a5fa; --wind:#2dd4bf; --cloud:#94a3b8;
+  --shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);
+  --card-shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--fg);font-family:var(--font-ui);transition:background .4s}
+.page{padding:18px 16px 40px;max-width:1320px;margin:0 auto}
+.mock-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:14px}
+.mock-head h1{font:600 18px var(--font-display);margin:0 8px 0 0;letter-spacing:.2px}
+.mock-head .tag{font:700 10px var(--font-ui);letter-spacing:1.6px;text-transform:uppercase;padding:4px 9px;border-radius:99px;background:rgba(236,72,153,.14);color:#db2777}
+.ctrl{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--hair)}
+.ctrl button{border:0;background:none;color:var(--fg2);font:500 12.5px var(--font-ui);padding:6px 10px;border-radius:9px;cursor:pointer}
+.ctrl button.on{background:var(--grad);color:#fff;box-shadow:0 4px 14px rgba(124,92,255,.35)}
+.ctrl-label{font:600 11px var(--font-ui);color:var(--fg3);letter-spacing:.8px;text-transform:uppercase;margin-right:-10px}
+
+/* ───────── window ───────── */
+.stage{position:relative;width:100%}
+.win{position:relative;width:1240px;height:800px;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);transform-origin:0 0;color:var(--fg);isolation:isolate}
+.bg{position:absolute;inset:0;z-index:-1;overflow:hidden;transition:background 1s}
+.bg .layer{position:absolute;inset:-10%;pointer-events:none}
+
+/* titlebar */
+.titlebar{height:52px;display:flex;align-items:center;gap:12px;padding:0 10px 0 14px;background:var(--title);backdrop-filter:blur(24px) saturate(1.4);border-bottom:1px solid var(--glass-line)}
+.app-id{display:flex;align-items:center;gap:9px;min-width:0}
+.app-id img{width:26px;height:26px}
+.app-id b{font:600 14.5px var(--font-display);letter-spacing:.2px;white-space:nowrap}
+.loc{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 9px;border-radius:99px;background:var(--glass);border:1px solid var(--glass-line);font-size:12.5px;white-space:nowrap}
+.loc .dot{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:ping 2.4s ease-out infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.loc small{color:var(--fg3)}
+.seg{margin:0 auto;display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--glass-line)}
+.seg button{border:0;background:none;color:var(--fg2);font:500 13px var(--font-ui);padding:6px 16px;border-radius:9px;cursor:pointer;transition:all .25s}
+.seg button.on{background:var(--glass-strong);color:var(--fg);box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 0 0 1px var(--glass-line)}
+[data-theme=dark] .seg button.on{background:linear-gradient(90deg,rgba(168,85,247,.55),rgba(34,211,238,.42));color:#fff}
+.sync{font-size:12px;color:var(--fg3);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.ib{width:32px;height:32px;border-radius:9px;border:0;background:none;color:var(--fg2);display:grid;place-items:center;cursor:pointer}
+.ib:hover{background:var(--glass)}
+.wc{display:flex;gap:8px;margin-left:4px}
+.wc span{width:24px;height:24px;border-radius:50%;background:var(--glass-strong);display:grid;place-items:center;color:var(--fg2);font-size:12px}
+.wc span.x:hover{background:#e01b24;color:#fff}
+
+/* content */
+.content{position:absolute;top:52px;left:0;right:0;bottom:34px;padding:18px 20px 14px}
+.view{position:absolute;inset:18px 20px 14px;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;pointer-events:none}
+.view.on{opacity:1;transform:none;pointer-events:auto}
+.glass{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;backdrop-filter:blur(22px) saturate(1.3);box-shadow:var(--card-shadow)}
+.h{font:600 11px var(--font-ui);letter-spacing:1.4px;text-transform:uppercase;color:var(--fg3)}
+.num{font-family:var(--font-display);font-feature-settings:"tnum"}
+
+/* NOW view */
+.now{display:grid;grid-template-columns:340px 1fr 300px;grid-template-rows:1fr 232px;gap:14px;height:100%}
+.hero{grid-row:1;padding:20px 22px;display:flex;flex-direction:column}
+.hero .where{font:500 13px var(--font-ui);color:var(--fg2);display:flex;gap:6px;align-items:center}
+.hero .big{display:flex;align-items:flex-start;gap:6px;margin-top:6px}
+.hero .t{font:200 112px/0.95 var(--font-display);letter-spacing:-4px}
+.hero .t sup{font-size:44px;font-weight:300;letter-spacing:0;vertical-align:top;position:relative;top:10px}
+.hero .ico{margin-left:auto;margin-top:6px}
+.hero .cond{font:500 21px var(--font-display);margin-top:2px}
+.hero .feels{color:var(--fg2);font-size:14px;margin-top:4px}
+.hero .hl{display:flex;gap:14px;margin-top:10px;font-size:14px}
+.hero .nowcast{margin-top:auto;padding:10px 12px;border-radius:14px;background:var(--glass-strong);font-size:13px;display:flex;gap:9px;align-items:center;line-height:1.35}
+.nowcast .bar{display:flex;gap:2px;align-items:flex-end;height:22px;margin-top:6px}
+.nowcast .bar i{width:7px;border-radius:2px;background:var(--rain);opacity:.8}
+
+.tiles{grid-row:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:12px}
+.tile{padding:14px 16px;display:flex;flex-direction:column;gap:4px;position:relative;overflow:hidden}
+.tile .v{font:300 34px/1 var(--font-display);margin-top:6px}
+.tile .v small{font-size:15px;font-weight:400;color:var(--fg2);margin-left:3px}
+.tile .s{font-size:12.5px;color:var(--fg2);margin-top:auto}
+.tile .viz{position:absolute;right:12px;bottom:12px}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+
+.week{grid-row:1/3;grid-column:3;padding:16px 16px 10px;display:flex;flex-direction:column}
+.wrow{display:grid;grid-template-columns:44px 30px 30px 1fr 30px;align-items:center;gap:8px;padding:8.5px 4px;border-bottom:1px solid var(--hair);font-size:13.5px}
+.wrow:last-child{border:0}
+.wrow .d{font-weight:600}
+.wrow .p{font-size:11px;color:var(--rain);font-weight:600;text-align:center}
+.range{height:6px;border-radius:9px;background:var(--hair);position:relative}
+.range i{position:absolute;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,#60a5fa,#facc15,#fb923c)}
+.wrow .lo{color:var(--fg3);text-align:right}
+
+.strip{grid-row:2;grid-column:1/3;padding:14px 16px 10px;display:flex;flex-direction:column}
+.strip-head{display:flex;align-items:center;gap:16px}
+.legend{display:flex;gap:14px;margin-left:auto;font-size:12px;color:var(--fg2)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.strip-body{position:relative;flex:1;margin-top:6px}
+.cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(24,1fr)}
+.col{display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:var(--fg2);position:relative}
+.col .tm{font-weight:600;color:var(--fg3)}
+.col.nowc .tm{color:var(--accent)}
+.col .ic{margin-top:2px}
+.col .tt{position:absolute;font:500 13px var(--font-display);color:var(--fg)}
+.col .pr{position:absolute;bottom:38px;width:60%;border-radius:3px 3px 0 0;background:var(--rain);opacity:.75}
+.col .pp{position:absolute;bottom:24px;font-size:10px;color:var(--rain);font-weight:600}
+.col .wd{position:absolute;bottom:2px;display:flex;align-items:center;gap:2px;font-size:10.5px;color:var(--wind)}
+.col .cl{position:absolute;bottom:-6px;left:1px;right:1px;height:3px;border-radius:2px;background:var(--cloud)}
+.strip svg.curve{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+
+/* 48h view */
+.h48{display:grid;grid-template-rows:auto 1fr;gap:12px;height:100%}
+.h48-top{display:flex;gap:12px}
+.h48-top .glass{padding:12px 16px;flex:1}
+.kv{display:flex;gap:22px;align-items:baseline}
+.kv .num{font-size:26px;font-weight:300}
+.kv small{color:var(--fg3);font-size:12px;margin-left:4px}
+.chart{padding:14px 16px 10px;position:relative;display:flex;flex-direction:column}
+.chart svg{flex:1;width:100%}
+.toggles{display:flex;gap:6px}
+.toggles span{font-size:12px;padding:5px 10px;border-radius:99px;background:var(--glass-strong);border:1px solid var(--glass-line);display:flex;align-items:center;gap:6px}
+.toggles span i{width:9px;height:9px;border-radius:50%}
+
+/* 14 day view */
+.d14{display:grid;grid-template-columns:1fr 380px;gap:14px;height:100%}
+.dlist{padding:8px 10px;overflow:hidden;display:flex;flex-direction:column}
+.drow{display:grid;grid-template-columns:96px 34px 1fr 300px 70px 70px;align-items:center;gap:12px;padding:0 10px;flex:1;border-radius:12px;font-size:13.5px}
+.drow.sel{background:var(--glass-strong);box-shadow:inset 0 0 0 1px var(--glass-line)}
+[data-theme=dark] .drow.sel{background:linear-gradient(90deg,rgba(168,85,247,.20),rgba(34,211,238,.10));box-shadow:inset 0 0 0 1px rgba(34,211,238,.35)}
+.drow .d{font-weight:600}.drow .d small{display:block;font-weight:400;color:var(--fg3);font-size:11.5px}
+.drow .cond{color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drow .rng{display:grid;grid-template-columns:34px 1fr 34px;gap:10px;align-items:center}
+.drow .rng .lo{color:var(--fg3);text-align:right}
+.drow .rain{color:var(--rain);font-weight:600;font-size:12.5px}
+.drow .wind{color:var(--wind);font-size:12.5px}
+.ddet{padding:18px;display:flex;flex-direction:column;gap:12px}
+.ddet .title{font:500 22px var(--font-display)}
+.ddet .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ddet .cell{padding:10px 12px;border-radius:14px;background:var(--glass-strong)}
+.ddet .cell .num{font-size:20px;font-weight:400;display:block;margin-top:2px}
+.sunarc{height:96px}
+
+/* footer */
+.foot{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:11.5px;color:var(--fg3);background:var(--title);backdrop-filter:blur(18px);border-top:1px solid var(--glass-line)}
+.foot a{color:var(--fg2)}
+.foot .sp{margin-left:auto}
+.watermark{position:absolute;right:16px;bottom:44px;font:700 10px var(--font-ui);letter-spacing:1.5px;color:#db2777;opacity:.7;text-transform:uppercase;pointer-events:none}
+
+/* gallery */
+.below{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;margin-top:22px}
+.panel{padding:16px 18px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--hair)}
+.panel h2{font:600 14px var(--font-display);margin:0 0 12px}
+.thumbs{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.thumb{height:86px;border-radius:12px;position:relative;overflow:hidden;cursor:pointer;outline:2px solid transparent;outline-offset:2px}
+.thumb.on{outline-color:var(--accent)}
+.thumb span{position:absolute;left:8px;bottom:6px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.icons{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.icons figure{margin:0;text-align:center;font-size:11px;color:var(--fg3)}
+.icons .tile-bg{padding:10px;border-radius:14px;display:flex;gap:10px;align-items:flex-end}
+.notes{font-size:13px;line-height:1.55;color:var(--fg2);margin:0;padding-left:18px}
+
+/* ───────── animated weather icons ───────── */
+.wi .rays{transform-origin:center;transform-box:fill-box;animation:spin 24s linear infinite}
+.wi .drift{animation:drift 6s ease-in-out infinite alternate}
+.wi .drop{animation:fall 1.1s linear infinite}
+.wi .flake{animation:fall 2.6s linear infinite}
+.wi .bolt{animation:flash 3.2s steps(1) infinite}
+.wi .fogl{animation:fog 5s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drift{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
+@keyframes fall{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(7px);opacity:0}}
+@keyframes flash{0%,100%{opacity:1}45%{opacity:.25}50%{opacity:1}55%{opacity:.25}}
+@keyframes fog{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+
+/* ───────── dynamic backgrounds ───────── */
+.sky-sun{background:linear-gradient(170deg,#9fd3ff 0%,#cfe8ff 38%,#f7efff 72%,#fff1e6 100%)}
+[data-theme=dark] .sky-sun{background:linear-gradient(170deg,#0d1a3a 0%,#102a4f 45%,#1b1840 100%)}
+.sky-clouds{background:linear-gradient(170deg,#b8c8e0 0%,#dfe6f2 50%,#efeaf7 100%)}
+[data-theme=dark] .sky-clouds{background:linear-gradient(170deg,#121a2c 0%,#1a2236 55%,#191a2e 100%)}
+.sky-rain{background:linear-gradient(170deg,#8fa3c0 0%,#b7c3d6 50%,#d7d4e6 100%)}
+[data-theme=dark] .sky-rain{background:linear-gradient(170deg,#0b1222 0%,#121b2e 55%,#151529 100%)}
+.sky-storm{background:linear-gradient(170deg,#5d6680 0%,#7e86a0 45%,#a39fbd 100%)}
+[data-theme=dark] .sky-storm{background:linear-gradient(170deg,#07080f 0%,#10121f 55%,#1a1030 100%)}
+.sky-snow{background:linear-gradient(170deg,#d7e6f7 0%,#eef3fa 50%,#f8f5ff 100%)}
+[data-theme=dark] .sky-snow{background:linear-gradient(170deg,#141d30 0%,#1d2840 55%,#1e1d36 100%)}
+.sky-fog{background:linear-gradient(170deg,#cfd3dc 0%,#e2e4ea 50%,#efedf3 100%)}
+[data-theme=dark] .sky-fog{background:linear-gradient(170deg,#161a24 0%,#1d212c 55%,#1f1e2c 100%)}
+.sky-night{background:linear-gradient(170deg,#3b3a7a 0%,#6b5fa8 45%,#c4a8d8 100%)}
+[data-theme=dark] .sky-night{background:linear-gradient(170deg,#04050c 0%,#080b1c 55%,#0c0e1a 100%)}
+
+.l-sun{background:radial-gradient(circle at 82% 8%,rgba(255,214,120,.95) 0,rgba(255,190,90,.45) 7%,rgba(255,170,80,.12) 22%,transparent 40%);animation:pulse 9s ease-in-out infinite alternate}
+[data-theme=dark] .l-sun{background:radial-gradient(circle at 82% 8%,rgba(255,200,110,.55) 0,rgba(251,146,60,.18) 12%,transparent 34%)}
+.l-rays{background:repeating-conic-gradient(from 0deg at 82% 8%,rgba(255,255,255,.16) 0 4deg,transparent 4deg 14deg);mask-image:radial-gradient(circle at 82% 8%,#000 0,transparent 45%);-webkit-mask-image:radial-gradient(circle at 82% 8%,#000 0,transparent 45%);animation:pulse 12s ease-in-out infinite alternate}
+[data-theme=dark] .l-rays{opacity:.35}
+@keyframes pulse{from{opacity:.75}to{opacity:1}}
+.l-aurora{background:radial-gradient(ellipse 60% 40% at 12% -5%,rgba(34,211,238,.20),transparent 70%),radial-gradient(ellipse 55% 45% at 100% 105%,rgba(168,85,247,.24),transparent 70%)}
+.l-clouds{background:radial-gradient(ellipse 22% 9% at 20% 14%,rgba(255,255,255,.85),transparent 70%),radial-gradient(ellipse 30% 11% at 62% 9%,rgba(255,255,255,.75),transparent 70%),radial-gradient(ellipse 25% 8% at 88% 22%,rgba(255,255,255,.7),transparent 70%),radial-gradient(ellipse 35% 10% at 40% 30%,rgba(255,255,255,.45),transparent 70%);filter:blur(6px);animation:clouds 90s linear infinite alternate}
+[data-theme=dark] .l-clouds{opacity:.10}
+.l-clouds.dense{background:radial-gradient(ellipse 40% 14% at 18% 10%,rgba(255,255,255,.75),transparent 70%),radial-gradient(ellipse 45% 15% at 66% 6%,rgba(240,244,252,.8),transparent 70%),radial-gradient(ellipse 40% 12% at 90% 24%,rgba(255,255,255,.6),transparent 70%),radial-gradient(ellipse 50% 14% at 40% 28%,rgba(255,255,255,.45),transparent 70%)}
+.l-clouds.darkc{background:radial-gradient(ellipse 45% 15% at 20% 8%,rgba(60,66,90,.65),transparent 70%),radial-gradient(ellipse 50% 16% at 70% 6%,rgba(50,56,80,.7),transparent 70%),radial-gradient(ellipse 40% 12% at 92% 22%,rgba(70,74,100,.5),transparent 70%)}
+[data-theme=dark] .l-clouds.darkc{opacity:.6}
+@keyframes clouds{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+.l-rain{background-image:repeating-linear-gradient(105deg,transparent 0 14px,rgba(255,255,255,.28) 14px 15px,transparent 15px 31px);background-size:240px 240px;animation:rain .55s linear infinite;mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent)}
+[data-theme=dark] .l-rain{background-image:repeating-linear-gradient(105deg,transparent 0 14px,rgba(147,197,253,.18) 14px 15px,transparent 15px 31px)}
+@keyframes rain{to{background-position:-64px 240px}}
+.l-flash{background:rgba(255,255,255,.9);opacity:0;animation:lightning 7s infinite}
+[data-theme=dark] .l-flash{background:rgba(196,181,253,.45)}
+@keyframes lightning{0%,88%,92%,96%,100%{opacity:0}89%{opacity:.55}93%{opacity:.25}}
+.l-snow{background-image:radial-gradient(circle,rgba(255,255,255,.95) 0 1.6px,transparent 2.2px),radial-gradient(circle,rgba(255,255,255,.7) 0 1.1px,transparent 1.6px);background-size:90px 90px,140px 140px;background-position:0 0,40px 60px;animation:snow 9s linear infinite}
+.sky-snow .l-snow{background-image:radial-gradient(circle,rgba(140,160,200,.85) 0 1.6px,transparent 2.2px),radial-gradient(circle,rgba(160,175,210,.6) 0 1.1px,transparent 1.6px)}
+[data-theme=dark] .sky-snow .l-snow{background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 1.6px,transparent 2.2px),radial-gradient(circle,rgba(255,255,255,.55) 0 1.1px,transparent 1.6px)}
+@keyframes snow{to{background-position:30px 90px,10px 200px}}
+.l-fog{background:linear-gradient(180deg,transparent 18%,rgba(255,255,255,.55) 30%,transparent 42%,rgba(255,255,255,.45) 58%,transparent 70%,rgba(255,255,255,.5) 84%,transparent 96%);filter:blur(14px);animation:fogbg 30s ease-in-out infinite alternate}
+[data-theme=dark] .l-fog{opacity:.16}
+@keyframes fogbg{from{transform:translateX(-5%)}to{transform:translateX(5%)}}
+.l-stars{background-image:radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.5px),radial-gradient(circle,rgba(255,255,255,.6) 0 .8px,transparent 1.2px);background-size:120px 110px,73px 67px;background-position:10px 5px,40px 30px;mask-image:linear-gradient(#000,transparent 70%);-webkit-mask-image:linear-gradient(#000,transparent 70%);animation:twinkle 5s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.55}to{opacity:1}}
+.l-ribbon{background:radial-gradient(ellipse 70% 20% at 30% 12%,rgba(46,229,157,.30),transparent 70%),radial-gradient(ellipse 50% 18% at 70% 18%,rgba(34,211,238,.26),transparent 70%),radial-gradient(ellipse 60% 22% at 55% 4%,rgba(168,85,247,.30),transparent 70%);filter:blur(10px);animation:ribbon 22s ease-in-out infinite alternate}
+.sky-night:not([data-dark]) .l-ribbon{opacity:.8}
+@keyframes ribbon{0%{transform:translateX(-3%) skewX(-4deg)}100%{transform:translateX(3%) skewX(4deg)}}
+.l-moon{background:radial-gradient(circle at 84% 10%,rgba(255,250,235,.95) 0 26px,rgba(255,245,220,.22) 30px,transparent 120px)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="mock-head">
+    <h1>Weather Near You · Aurora</h1>
+    <span class="tag">Mockup 0.0.1 · wartości przykładowe</span>
+    <span class="ctrl-label">Motyw</span>
+    <div class="ctrl" id="cTheme"><button data-v="light" class="on">Jasny</button><button data-v="dark">Ciemny</button></div>
+    <span class="ctrl-label">Pogoda</span>
+    <div class="ctrl" id="cSky"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="win" id="win">
+      <div class="bg" id="bg"></div>
+
+      <div class="titlebar">
+        <div class="app-id"><img id="appIcon" src="../icons/linux-weather-near-you-light.svg" alt=""><b>Weather Near You</b></div>
+        <div class="loc" title="Źródło: GeoClue2 (Wi-Fi). Kliknij, aby zmienić lub wskazać ręcznie.">
+          <span class="dot"></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span><b>Twoja lokalizacja</b> <small>· 50,0614° N, 19,9366° E · ±35 m · Wi-Fi</small></span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="opacity:.5"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <div class="seg" id="seg"><button data-v="now" class="on">Teraz</button><button data-v="h48">48 godzin</button><button data-v="d14">14 dni</button></div>
+        <div class="sync"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Odświeżono 10:12</div>
+        <button class="ib" title="Menu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <div class="wc"><span>–</span><span>▢</span><span class="x">✕</span></div>
+      </div>
+
+      <div class="content">
+        <!-- NOW -->
+        <section class="view on" id="v-now">
+          <div class="now">
+            <div class="glass hero" id="hero"></div>
+            <div class="tiles" id="tiles"></div>
+            <div class="glass week" id="week"></div>
+            <div class="glass strip">
+              <div class="strip-head"><span class="h">Następne 24 godziny</span>
+                <div class="legend"><span><i style="background:var(--temp)"></i>Temperatura</span><span><i style="background:var(--feels);height:0;border-top:2px dashed var(--feels)"></i>Odczuwalna</span><span><i style="background:var(--rain)"></i>Opady</span><span><i style="background:var(--wind)"></i>Wiatr</span><span><i style="background:var(--cloud)"></i>Zachmurzenie</span></div>
+              </div>
+              <div class="strip-body" id="strip"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 48 h -->
+        <section class="view" id="v-h48">
+          <div class="h48">
+            <div class="h48-top" id="h48top"></div>
+            <div class="glass chart">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">
+                <span class="h">Prognoza godzinowa · 48 h</span>
+                <div class="toggles" style="margin-left:auto">
+                  <span><i style="background:var(--temp)"></i>Temperatura</span><span><i style="background:var(--feels)"></i>Odczuwalna</span><span><i style="background:var(--rain)"></i>Opady i szansa</span><span><i style="background:var(--wind)"></i>Wiatr i porywy</span><span><i style="background:var(--cloud)"></i>Zachmurzenie</span>
+                </div>
+              </div>
+              <svg id="c48" viewBox="0 0 1160 560" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- 14 days -->
+        <section class="view" id="v-d14">
+          <div class="d14">
+            <div class="glass dlist" id="dlist"></div>
+            <div class="glass ddet" id="ddet"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="watermark">Mockup · wartości przykładowe</div>
+      <div class="foot">
+        <span>Dane pogodowe: <a href="#">Open-Meteo.com</a> (CC BY 4.0) · model best_match (ICON-D2 2 km) · przebieg 06:00 UTC</span>
+        <span>Punkt siatki modelu 0,8 km od Ciebie · 219 m n.p.m.</span>
+        <span class="sp">Strefa: Europe/Warsaw</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="below">
+    <div class="panel">
+      <h2>Dynamiczne tło · 7 stanów (kliknij)</h2>
+      <div class="thumbs" id="thumbs"></div>
+      <ul class="notes" style="margin-top:12px">
+        <li>Tło wynika z <code>weather_code</code> i <code>is_day</code> z Open-Meteo; w ciemnym motywie zawsze z poświatą Aurory (cyjan/fiolet), w nocy z zorzą.</li>
+        <li>W QML: gradienty + kilka warstw <code>Shape</code>/<code>Image</code> przesuwanych powoli, deszcz i śnieg przez <code>ParticleSystem</code> z limitem cząstek. Animacje stają, gdy okno jest ukryte lub w trayu, i szanują systemowe „Ogranicz animacje”.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>Ikona aplikacji · jasna / ciemna</h2>
+      <div class="icons">
+        <div class="tile-bg" style="background:#f2f0f8">
+          <figure><img src="../icons/linux-weather-near-you-light.svg" width="128"><figcaption>128</figcaption></figure>
+          <figure><img src="../icons/linux-weather-near-you-light.svg" width="64"><figcaption>64</figcaption></figure>
+          <figure><img src="../icons/linux-weather-near-you-light.svg" width="32"><figcaption>32</figcaption></figure>
+        </div>
+        <div class="tile-bg" style="background:#1d1f2b">
+          <figure><img src="../icons/linux-weather-near-you-dark.svg" width="128"><figcaption>128</figcaption></figure>
+          <figure><img src="../icons/linux-weather-near-you-dark.svg" width="64"><figcaption>64</figcaption></figure>
+          <figure><img src="../icons/linux-weather-near-you-dark.svg" width="32"><figcaption>32</figcaption></figure>
+        </div>
+      </div>
+      <ul class="notes" style="margin-top:12px">
+        <li>Pinezka = prognoza dla Twoich współrzędnych; pierścienie = promień dokładności lokalizacji.</li>
+        <li>Typografia: <b>Outfit</b> (liczby, nagłówki; OFL, dołączona do paczki) + <b>Ubuntu Sans</b> (tekst; systemowa).</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ───────── sample data (mockup only) ───────── */
+const SKIES = {
+  sun:   {pl:"Słońce",        cond:"Słonecznie",            t:9,  f:7,  hi:11, lo:2,  pr:0,   pp:0,  w:9,  g:18, dir:250, cl:8,  hum:58, pres:1024, ptr:"+1,2", uv:1.4, vis:24, ico:"sun"},
+  clouds:{pl:"Zachmurzenie",  cond:"Pochmurno",             t:6,  f:3,  hi:7,  lo:3,  pr:0,   pp:10, w:14, g:27, dir:240, cl:92, hum:76, pres:1016, ptr:"−0,4", uv:0.6, vis:18, ico:"clouds"},
+  rain:  {pl:"Deszcz",        cond:"Umiarkowany deszcz",    t:7,  f:3,  hi:8,  lo:4,  pr:1.8, pp:85, w:21, g:43, dir:225, cl:100,hum:93, pres:1003, ptr:"−2,1", uv:0.2, vis:6,  ico:"rain"},
+  storm: {pl:"Burza",         cond:"Burza z deszczem",      t:17, f:17, hi:21, lo:12, pr:6.4, pp:95, w:28, g:72, dir:200, cl:100,hum:88, pres:996,  ptr:"−3,6", uv:0.5, vis:4,  ico:"storm"},
+  snow:  {pl:"Śnieg",         cond:"Słabe opady śniegu",    t:-2, f:-7, hi:0,  lo:-5, pr:0.6, pp:70, w:16, g:31, dir:20,  cl:100,hum:91, pres:1011, ptr:"+0,3", uv:0.1, vis:3,  ico:"snow"},
+  fog:   {pl:"Mgła",          cond:"Mgła",                  t:3,  f:1,  hi:6,  lo:1,  pr:0,   pp:5,  w:4,  g:8,  dir:120, cl:100,hum:99, pres:1027, ptr:"+0,1", uv:0.3, vis:0.3,ico:"fog"},
+  night: {pl:"Noc",           cond:"Bezchmurnie",           t:-1, f:-4, hi:5,  lo:-3, pr:0,   pp:0,  w:6,  g:12, dir:280, cl:4,  hum:70, pres:1029, ptr:"+0,8", uv:0,   vis:30, ico:"moon"},
+};
+const DAYS=["Nd","Pn","Wt","Śr","Cz","Pt","So"], DAYSF=["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"];
+const MON=["sty","lut","mar","kwi","maj","cze","lip","sie","wrz","paź","lis","gru"];
+const fmt=(n,d=0)=>(Math.round(n*10**d)/10**d).toFixed(d).replace(".",",").replace("-","−");
+let theme="light", sky="rain", view="now", selDay=2;
+function rnd(i){const x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)}
+
+/* ───────── icons ───────── */
+function icon(k,s=40){
+  const sun=`<g class="rays" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>`<line x1="${24+Math.cos(a*Math.PI/180)*13}" y1="${24+Math.sin(a*Math.PI/180)*13}" x2="${24+Math.cos(a*Math.PI/180)*17}" y2="${24+Math.sin(a*Math.PI/180)*17}"/>`).join("")}</g><circle cx="24" cy="24" r="8.5" fill="url(#gs)"/>`;
+  const cloud=(x=0,y=0,c="url(#gc)")=>`<path class="drift" transform="translate(${x} ${y})" d="M14 36h20a7 7 0 0 0 .6-14 10 10 0 0 0-19-2.5A7.8 7.8 0 0 0 14 36z" fill="${c}"/>`;
+  const defs=`<defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#fb923c"/></linearGradient><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#94a3b8"/><stop offset="1" stop-color="#475569"/></linearGradient></defs>`;
+  let b="";
+  if(k==="sun") b=sun;
+  else if(k==="moon") b=`<path d="M30 10a14 14 0 1 0 8 25A12 12 0 0 1 30 10z" fill="#fde68a"/><circle cx="12" cy="12" r="1" fill="#fde68a" class="drift"/><circle cx="40" cy="16" r=".8" fill="#fde68a"/>`;
+  else if(k==="partly") b=`<g transform="translate(-6 -6) scale(.85)">${sun}</g>${cloud(4,4)}`;
+  else if(k==="clouds") b=`${cloud(-6,-4,"url(#gd)")}${cloud(2,2)}`;
+  else if(k==="rain") b=`${cloud(0,-6)}${[16,23,30].map((x,i)=>`<line class="drop" style="animation-delay:${i*.35}s" x1="${x}" y1="34" x2="${x-2}" y2="40" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round"/>`).join("")}`;
+  else if(k==="storm") b=`${cloud(0,-6,"url(#gd)")}<path class="bolt" d="M25 31l-5 8h5l-3 7 8-10h-5l3-5z" fill="#facc15"/>`;
+  else if(k==="snow") b=`${cloud(0,-6)}${[16,24,32].map((x,i)=>`<circle class="flake" style="animation-delay:${i*.7}s" cx="${x}" cy="37" r="1.8" fill="#93c5fd"/>`).join("")}`;
+  else if(k==="fog") b=`${cloud(0,-8)}${[32,37,42].map((y,i)=>`<line class="fogl" style="animation-delay:${i*.8}s" x1="${10+i*2}" y1="${y}" x2="${38-i*2}" y2="${y}" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>`).join("")}`;
+  return `<svg class="wi" width="${s}" height="${s}" viewBox="0 0 48 48">${defs}${b}</svg>`;
+}
+const arrow=(deg,c="currentColor",s=12)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="transform:rotate(${deg+180}deg)"><path d="M12 3l6 16-6-4-6 4z" fill="${c}"/></svg>`;
+
+/* ───────── data generation ───────── */
+function hourly(n=48){
+  const S=SKIES[sky], out=[];
+  for(let i=0;i<n;i++){
+    const h=(10+i)%24, diurnal=Math.sin((h-9)/24*2*Math.PI);
+    const t=S.lo+(S.hi-S.lo)*(diurnal*.5+.5)+ (rnd(i)-.5)*1.2 - i*.03;
+    const wind=Math.max(2,S.w+Math.sin(i/5)*5+(rnd(i+3)-.5)*4);
+    const wet=S.pp>30;
+    const pr= wet? Math.max(0,(S.pr*(.4+Math.sin(i/3.2)*.7)+(rnd(i+7)-.4)*S.pr*.8)) : (rnd(i+9)>.92? .1:0);
+    const pp= Math.round(Math.min(100,Math.max(0,S.pp+Math.sin(i/4)*18+(rnd(i+5)-.5)*20)));
+    const cl= Math.round(Math.min(100,Math.max(0,S.cl+Math.sin(i/6)*20+(rnd(i+11)-.5)*15)));
+    const night=h<7||h>=16;
+    let ico=S.ico; if(sky==="sun") ico= night?"moon":(cl>40?"partly":"sun"); if(sky==="night") ico= night?"moon":"sun"; if(sky==="clouds"&&cl<70) ico=night?"moon":"partly";
+    out.push({i,h,t,f:t-(S.t-S.f)-(wind-S.w)*.12,pr:Math.round(pr*10)/10,pp,w:wind,g:wind*1.8+rnd(i+1)*4,dir:S.dir+Math.sin(i/7)*25,cl,ico});
+  }
+  return out;
+}
+function daily(){
+  const S=SKIES[sky], icos=[S.ico,"rain","clouds","partly","sun","partly","rain","clouds","snow","partly","sun","sun","clouds","rain"];
+  const conds={sun:"Słonecznie",moon:"Bezchmurnie",partly:"Częściowe zachmurzenie",clouds:"Pochmurno",rain:"Przelotny deszcz",storm:"Burze",snow:"Opady śniegu",fog:"Mgła"};
+  const start=new Date(2026,11,5);
+  return Array.from({length:14},(_,i)=>{
+    const d=new Date(start);d.setDate(d.getDate()+i);
+    const ico=i===0?(S.ico==="moon"?"sun":S.ico):icos[i];
+    const lo=S.lo+Math.round((rnd(i+20)-.5)*6)-(i>7?2:0), hi=lo+3+Math.round(rnd(i+30)*6);
+    const wet=["rain","storm","snow"].includes(ico);
+    return {d,ico,cond:conds[ico],lo,hi,pr:wet?Math.round((1+rnd(i+40)*8)*10)/10:0,pp:wet?60+Math.round(rnd(i+50)*35):Math.round(rnd(i+60)*20),w:Math.round(10+rnd(i+70)*30),dir:Math.round(rnd(i+80)*360),
+      rise:`7:${String(28+Math.floor(i/3)).padStart(2,"0")}`,set:`15:${String(41+Math.floor(i/5)).padStart(2,"0")}`};
+  });
+}
+
+/* ───────── render: background ───────── */
+function renderBg(target,k){
+  const L={sun:["l-aurora","l-sun","l-rays","l-clouds"],clouds:["l-aurora","l-clouds dense"],rain:["l-aurora","l-clouds dense","l-rain"],
+           storm:["l-aurora","l-clouds darkc","l-rain","l-flash"],snow:["l-aurora","l-clouds dense","l-snow"],fog:["l-aurora","l-fog"],night:["l-stars","l-ribbon","l-moon"]}[k];
+  target.className=(target.id==="bg"?"bg ":"")+"sky-"+k;
+  target.innerHTML=L.map(c=>`<div class="layer ${c}"></div>`).join("");
+}
+
+/* ───────── render: NOW ───────── */
+function renderNow(){
+  const S=SKIES[sky], H=hourly(48);
+  document.getElementById("hero").innerHTML=`
+    <div class="where"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Kraków-Krowodrza · sobota, 5 grudnia, 10:12</div>
+    <div class="big"><div class="t num">${fmt(S.t)}<sup>°C</sup></div><div class="ico">${icon(S.ico,96)}</div></div>
+    <div class="cond">${S.cond}</div>
+    <div class="feels">Odczuwalna <b>${fmt(S.f)}°</b> · wiatr ${fmt(S.w)} km/h, wilgotność ${S.hum}%</div>
+    <div class="hl"><span>↑ <b class="num">${fmt(S.hi)}°</b></span><span>↓ <b class="num">${fmt(S.lo)}°</b></span><span style="color:var(--fg3)">☀ 7:28 – 15:41</span></div>
+    <div class="nowcast">${icon(S.pp>30?(sky==="snow"?"snow":"rain"):"sun",30)}<div style="flex:1">${S.pp>30?`<b>${sky==="snow"?"Śnieg":"Deszcz"} jeszcze ok. 50 min</b>, potem przerwa do 14:00`:`<b>Bez opadów</b> co najmniej do 18:00`}
+      <div class="bar">${Array.from({length:16},(_,i)=>`<i style="height:${S.pp>30?Math.max(2,(16-i)*1.3*(.6+rnd(i+90)*.6)):2}px;${S.pp>30?"":"opacity:.25"}"></i>`).join("")}</div>
+      <span style="font-size:11px;color:var(--fg3)">Najbliższe 4 h co 15 min · minutely_15</span></div></div>`;
+  const ring=(p,c)=>`<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="var(--hair)" stroke-width="5"/><circle cx="23" cy="23" r="18" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${p/100*113} 113" transform="rotate(-90 23 23)"/></svg>`;
+  const uvc=S.uv<3?"#22c55e":S.uv<6?"#eab308":"#f97316";
+  document.getElementById("tiles").innerHTML=[
+    ["Odczuwalna",`${fmt(S.f)}<small>°C</small>`,`${S.f<S.t?"Chłodniej przez wiatr":"Jak temperatura"} · rzeczywista ${fmt(S.t)}°`,`<span class="chip" style="background:rgba(194,65,12,.12);color:var(--feels)">${fmt(S.f-S.t)}°</span>`],
+    ["Opady",`${fmt(S.pr,1)}<small>mm/h</small>`,`Szansa ${S.pp}% · dziś ${fmt(S.pr*5.2,1)} mm`,ring(S.pp,"var(--rain)")],
+    ["Wiatr",`${fmt(S.w)}<small>km/h</small>`,`Porywy ${fmt(S.g)} km/h · z ${["N","NE","E","SE","S","SW","W","NW"][Math.round(S.dir/45)%8]}`,`<div style="width:46px;height:46px;border-radius:50%;border:2px solid var(--hair);display:grid;place-items:center;color:var(--wind)">${arrow(S.dir,"var(--wind)",22)}</div>`],
+    ["Zachmurzenie",`${S.cl}<small>%</small>`,`Widzialność ${fmt(S.vis,S.vis<1?1:0)} km`,ring(S.cl,"var(--cloud)")],
+    ["Wilgotność i ciśnienie",`${S.hum}<small>%</small>`,`${S.pres} hPa · ${S.ptr} hPa/3 h`,`<svg width="56" height="30" viewBox="0 0 56 30"><path d="M2 ${S.ptr[0]==="−"?8:24} C 18 ${S.ptr[0]==="−"?10:22}, 30 ${S.ptr[0]==="−"?20:12}, 54 ${S.ptr[0]==="−"?24:6}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/></svg>`],
+    ["Indeks UV",`${fmt(S.uv,1)}`,`${S.uv<3?"Niski":"Umiarkowany"} · maks. dziś 1,6 o 12:00`,`<div style="width:56px;height:8px;border-radius:9px;background:linear-gradient(90deg,#22c55e,#eab308,#f97316,#ef4444,#a855f7);position:relative"><i style="position:absolute;left:${Math.min(95,S.uv/11*100)}%;top:-3px;width:4px;height:14px;border-radius:3px;background:var(--fg)"></i></div>`],
+  ].map(([h,v,s,viz])=>`<div class="glass tile"><span class="h">${h}</span><div class="v num">${v}</div><div class="s">${s}</div><div class="viz">${viz}</div></div>`).join("");
+
+  const D=daily();
+  document.getElementById("week").innerHTML=`<span class="h" style="margin-bottom:6px">7 dni</span>`+D.slice(0,7).map((d,i)=>{
+    const L=-8,R=16;
+    return `<div class="wrow"><span class="d">${i===0?"Dziś":DAYS[d.d.getDay()]}</span>${icon(d.ico,28)}<span class="p">${d.pp>=30?d.pp+"%":""}</span>
+    <div class="range"><i style="left:${(d.lo-L)/(R-L)*100}%;right:${100-(d.hi-L)/(R-L)*100}%"></i></div><span class="num" style="text-align:right">${fmt(d.hi)}°</span></div>`}).join("")+
+    `<div style="margin-top:auto;font-size:11.5px;color:var(--fg3);padding-top:6px">Minimum dobowe w widoku 14 dni →</div>`;
+
+  /* 24h strip */
+  const h24=H.slice(0,24), tmin=Math.min(...h24.map(x=>Math.min(x.t,x.f))), tmax=Math.max(...h24.map(x=>Math.max(x.t,x.f)));
+  const prmax=Math.max(1,...h24.map(x=>x.pr));
+  const ty=v=>50+ (1-(v-tmin)/((tmax-tmin)||1))*48; // px in 170 strip
+  const W=24, pts=h24.map((x,i)=>[(i+.5)/W*1000,ty(x.t)]), ptsF=h24.map((x,i)=>[(i+.5)/W*1000,ty(x.f)]);
+  document.getElementById("strip").innerHTML=`
+    <svg class="curve" viewBox="0 0 1000 170" preserveAspectRatio="none">
+      <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--temp)" stop-opacity=".28"/><stop offset="1" stop-color="var(--temp)" stop-opacity="0"/></linearGradient></defs>
+      <path d="${smooth(pts)} L1000 120 L0 120 Z" fill="url(#tg)"/>
+      <path d="${smooth(ptsF)}" fill="none" stroke="var(--feels)" stroke-width="1.6" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <path d="${smooth(pts)}" fill="none" stroke="var(--temp)" stroke-width="2.6" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="cols">${h24.map((x,i)=>`<div class="col ${i===0?"nowc":""}"><span class="tm">${i===0?"Teraz":x.h}</span><span class="ic">${icon(x.ico,24)}</span>
+      <span class="tt" style="top:${ty(x.t)-22}px">${fmt(x.t)}°</span>
+      <span class="pr" style="height:${x.pr/prmax*26}px"></span>${x.pp>=20?`<span class="pp">${x.pp}%</span>`:""}
+      <span class="wd">${arrow(x.dir,"var(--wind)",10)}${fmt(x.w)}</span><span class="cl" style="opacity:${.12+x.cl/100*.8}"></span></div>`).join("")}</div>`;
+}
+function smooth(p){let d=`M${p[0][0]} ${p[0][1]}`;for(let i=0;i<p.length-1;i++){const p0=p[i-1]||p[i],p1=p[i],p2=p[i+1],p3=p[i+2]||p2;
+  d+=` C${p1[0]+(p2[0]-p0[0])/6} ${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6} ${p2[1]-(p3[1]-p1[1])/6} ${p2[0]} ${p2[1]}`}return d}
+
+/* ───────── render: 48 h ───────── */
+function render48(){
+  const H=hourly(48), S=SKIES[sky];
+  const sumPr=H.slice(0,24).reduce((a,x)=>a+x.pr,0);
+  document.getElementById("h48top").innerHTML=[
+    ["Temperatura 24 h",`${fmt(Math.min(...H.slice(0,24).map(x=>x.t)))}° … ${fmt(Math.max(...H.slice(0,24).map(x=>x.t)))}°`,"min … maks"],
+    ["Opady 24 h",`${fmt(sumPr,1)} mm`,`maks. szansa ${Math.max(...H.slice(0,24).map(x=>x.pp))}%`],
+    ["Wiatr 24 h",`${fmt(Math.max(...H.slice(0,24).map(x=>x.w)))} km/h`,`porywy do ${fmt(Math.max(...H.slice(0,24).map(x=>x.g)))} km/h`],
+    ["Zachmurzenie",`${Math.round(H.slice(0,24).reduce((a,x)=>a+x.cl,0)/24)}%`,"średnio 24 h"],
+  ].map(([h,v,s])=>`<div class="glass"><span class="h">${h}</span><div class="kv"><span class="num">${v}</span><small>${s}</small></div></div>`).join("");
+
+  const W=1160, L=34, R=W-10, cw=(R-L)/48, X=i=>L+(i+.5)*cw;
+  const tmin=Math.floor(Math.min(...H.map(x=>Math.min(x.t,x.f))))-1, tmax=Math.ceil(Math.max(...H.map(x=>Math.max(x.t,x.f))))+1;
+  const TY=v=>80+(1-(v-tmin)/(tmax-tmin))*190;       // temp band 80–270
+  const prmax=Math.max(2,...H.map(x=>x.pr)), PY0=400, PH=100; // precip band 300–400
+  const wmax=Math.max(...H.map(x=>x.g))*1.1, WY0=510, WH=86;  // wind band 424–510
+  let s=`<defs><linearGradient id="tg48" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--temp)" stop-opacity=".25"/><stop offset="1" stop-color="var(--temp)" stop-opacity="0"/></linearGradient>
+    <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--wind)" stop-opacity=".28"/><stop offset="1" stop-color="var(--wind)" stop-opacity=".04"/></linearGradient></defs>`;
+  // day separators + labels
+  H.forEach((x,i)=>{ if(x.h===0){ s+=`<line x1="${L+i*cw}" x2="${L+i*cw}" y1="40" y2="545" stroke="var(--hair)" stroke-width="1.5"/><text x="${L+i*cw+6}" y="56" font-size="12" font-weight="600" fill="var(--fg2)">${i<20?"Niedziela, 6 gru":"Poniedziałek, 7 gru"}</text>`}});
+  s+=`<text x="${L+6}" y="56" font-size="12" font-weight="600" fill="var(--fg2)">Dziś, sobota</text>`;
+  // night shading
+  H.forEach((x,i)=>{ if(x.h<7||x.h>=16) s+=`<rect x="${L+i*cw}" y="40" width="${cw+.5}" height="505" fill="var(--fg)" opacity=".035"/>`});
+  // icons + hour labels
+  H.forEach((x,i)=>{ if(i%3===0){ s+=`<g transform="translate(${X(i)-12} 0)">${icon(x.ico,24).replace('<svg','<svg x="0" y="0"')}</g><text x="${X(i)}" y="555" text-anchor="middle" font-size="11" fill="var(--fg3)">${String(x.h).padStart(2,"0")}:00</text>`}});
+  // temp grid
+  for(let v=Math.ceil(tmin);v<=tmax;v+=Math.max(1,Math.round((tmax-tmin)/5))) s+=`<line x1="${L}" x2="${R}" y1="${TY(v)}" y2="${TY(v)}" stroke="var(--hair)"/><text x="${L-6}" y="${TY(v)+4}" text-anchor="end" font-size="11" fill="var(--fg3)">${fmt(v)}°</text>`;
+  const pt=H.map((x,i)=>[X(i),TY(x.t)]), pf=H.map((x,i)=>[X(i),TY(x.f)]);
+  s+=`<path d="${smooth(pt)} L${X(47)} 270 L${X(0)} 270 Z" fill="url(#tg48)"/><path d="${smooth(pf)}" fill="none" stroke="var(--feels)" stroke-width="1.8" stroke-dasharray="5 5"/><path d="${smooth(pt)}" fill="none" stroke="var(--temp)" stroke-width="3"/>`;
+  H.forEach((x,i)=>{ if(i%3===0) s+=`<circle cx="${X(i)}" cy="${TY(x.t)}" r="3.2" fill="var(--temp)"/><text x="${X(i)}" y="${TY(x.t)-10}" text-anchor="middle" font-family="Outfit" font-size="13" font-weight="500" fill="var(--fg)">${fmt(x.t)}°</text>`});
+  // now marker
+  s+=`<line x1="${X(0)}" x2="${X(0)}" y1="64" y2="545" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/><rect x="${X(0)-20}" y="64" width="40" height="17" rx="8.5" fill="var(--accent)"/><text x="${X(0)}" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">TERAZ</text>`;
+  // precip band
+  s+=`<text x="${L}" y="${PY0-PH-6}" font-size="11" font-weight="600" fill="var(--rain)">OPADY mm · szansa %</text>`;
+  H.forEach((x,i)=>{ const h=x.pr/prmax*PH*.9; s+=`<rect x="${X(i)-cw*.32}" y="${PY0-h}" width="${cw*.64}" height="${h}" rx="2" fill="var(--rain)" opacity=".8"/>`});
+  s+=`<path d="${smooth(H.map((x,i)=>[X(i),PY0-x.pp/100*PH]))}" fill="none" stroke="var(--rain)" stroke-width="1.4" opacity=".55" stroke-dasharray="2 3"/>`;
+  // cloud strip
+  H.forEach((x,i)=>{ s+=`<rect x="${L+i*cw+.5}" y="${PY0+6}" width="${cw-1}" height="8" rx="2" fill="var(--cloud)" opacity="${.1+x.cl/100*.75}"/>`});
+  // wind band
+  s+=`<text x="${L}" y="${WY0-WH-6}" font-size="11" font-weight="600" fill="var(--wind)">WIATR km/h · porywy</text>`;
+  const pw=H.map((x,i)=>[X(i),WY0-x.w/wmax*WH]), pg=H.map((x,i)=>[X(i),WY0-x.g/wmax*WH]);
+  s+=`<path d="${smooth(pg)} L${X(47)} ${WY0} L${X(0)} ${WY0} Z" fill="url(#wg)"/><path d="${smooth(pw)}" fill="none" stroke="var(--wind)" stroke-width="2.4"/><path d="${smooth(pg)}" fill="none" stroke="var(--wind)" stroke-width="1.2" opacity=".6"/>`;
+  H.forEach((x,i)=>{ if(i%3===0) s+=`<g transform="translate(${X(i)} ${WY0+14}) rotate(${x.dir+180})"><path d="M0 -6l4 10-4-2.6-4 2.6z" fill="var(--wind)"/></g><text x="${X(i)}" y="${WY0-x.w/wmax*WH-6}" text-anchor="middle" font-size="10.5" fill="var(--fg2)">${fmt(x.w)}</text>`});
+  document.getElementById("c48").innerHTML=s;
+}
+
+/* ───────── render: 14 days ───────── */
+function render14(){
+  const D=daily(), L=Math.min(...D.map(d=>d.lo))-1, R=Math.max(...D.map(d=>d.hi))+1;
+  document.getElementById("dlist").innerHTML=D.map((d,i)=>`<div class="drow ${i===selDay?"sel":""}" data-i="${i}">
+    <span class="d">${i===0?"Dziś":i===1?"Jutro":DAYS[d.d.getDay()]+"."}<small>${d.d.getDate()} ${MON[d.d.getMonth()]}</small></span>${icon(d.ico,30)}
+    <span class="cond">${d.cond}</span>
+    <div class="rng"><span class="lo num">${fmt(d.lo)}°</span><div class="range"><i style="left:${(d.lo-L)/(R-L)*100}%;right:${100-(d.hi-L)/(R-L)*100}%"></i></div><span class="num">${fmt(d.hi)}°</span></div>
+    <span class="rain">${d.pr?fmt(d.pr,1)+" mm":"—"}<br><small style="opacity:.75">${d.pp}%</small></span>
+    <span class="wind">${arrow(d.dir,"var(--wind)",11)} ${d.w} km/h</span></div>`).join("");
+  document.querySelectorAll(".drow").forEach(r=>r.onclick=()=>{selDay=+r.dataset.i;render14()});
+  const d=D[selDay];
+  document.getElementById("ddet").innerHTML=`
+    <span class="h">${selDay===0?"Dziś":selDay===1?"Jutro":"Dzień"} · ${DAYSF[d.d.getDay()]}, ${d.d.getDate()} ${MON[d.d.getMonth()]}</span>
+    <div style="display:flex;align-items:center;gap:12px">${icon(d.ico,64)}<div><div class="title">${d.cond}</div><div style="color:var(--fg2);font-size:14px"><b class="num">${fmt(d.hi)}°</b> / ${fmt(d.lo)}° · odczuwalna ${fmt(d.hi-3)}° / ${fmt(d.lo-4)}°</div></div></div>
+    <div class="grid">
+      <div class="cell"><span class="h">Opady</span><span class="num">${d.pr?fmt(d.pr,1)+" mm":"0 mm"}</span><small style="color:var(--fg3)">szansa ${d.pp}% · ${d.pr?Math.round(d.pr*1.3)+" h z opadem":"bez opadów"}</small></div>
+      <div class="cell"><span class="h">Wiatr</span><span class="num">${d.w} km/h</span><small style="color:var(--fg3)">porywy ${Math.round(d.w*1.8)} km/h</small></div>
+      <div class="cell"><span class="h">UV maks.</span><span class="num">${fmt(.4+rnd(selDay)*1.4,1)}</span><small style="color:var(--fg3)">niski</small></div>
+      <div class="cell"><span class="h">Słońce</span><span class="num">${d.rise} – ${d.set}</span><small style="color:var(--fg3)">8 h 13 min dnia</small></div>
+    </div>
+    <span class="h" style="margin-top:4px">Przebieg dnia</span>
+    <svg viewBox="0 0 340 120" style="width:100%">${(()=>{const H=hourly(24),mn=Math.min(...H.map(x=>x.t)),mx=Math.max(...H.map(x=>x.t)),y=v=>10+(1-(v-mn)/((mx-mn)||1))*60;
+      const p=H.map((x,i)=>[i/23*330+5,y(x.t)]);let s=`<path d="${smooth(p)}" fill="none" stroke="var(--temp)" stroke-width="2.4"/>`;
+      H.forEach((x,i)=>{s+=`<rect x="${i/23*330+2}" y="${110-x.pr*8}" width="6" height="${x.pr*8}" rx="1.5" fill="var(--rain)" opacity=".75"/>`; if(i%6===0) s+=`<text x="${i/23*330+5}" y="92" font-size="10" fill="var(--fg3)" text-anchor="middle">${String(x.h).padStart(2,"0")}</text>`});
+      return s})()}</svg>
+    <div style="margin-top:auto;font-size:11.5px;color:var(--fg3);line-height:1.5">Dni 1–7: wysoka rozdzielczość (ICON-D2/EU → ECMWF).<br>Dni 8–14: model globalny, niższa pewność — oznaczone w aplikacji.</div>`;
+}
+
+/* ───────── controls ───────── */
+function renderAll(){renderBg(document.getElementById("bg"),sky);renderNow();render48();render14();renderThumbs();
+  document.getElementById("appIcon").src=`../icons/linux-weather-near-you-${theme}.svg`}
+function renderThumbs(){const t=document.getElementById("thumbs");t.innerHTML="";
+  Object.keys(SKIES).forEach(k=>{const d=document.createElement("div");d.className="thumb"+(k===sky?" on":"");const bg=document.createElement("div");bg.style.cssText="position:absolute;inset:0";
+    renderBg(bg,k);d.appendChild(bg);d.insertAdjacentHTML("beforeend",`<span>${SKIES[k].pl}</span>`);d.onclick=()=>setSky(k);t.appendChild(d)})}
+function setSky(k){sky=k;document.querySelectorAll("#cSky button").forEach(b=>b.classList.toggle("on",b.dataset.v===k));renderAll()}
+document.getElementById("cSky").innerHTML=Object.entries(SKIES).map(([k,v])=>`<button data-v="${k}" class="${k===sky?"on":""}">${v.pl}</button>`).join("");
+document.querySelectorAll("#cSky button").forEach(b=>b.onclick=()=>setSky(b.dataset.v));
+document.querySelectorAll("#cTheme button").forEach(b=>b.onclick=()=>{theme=b.dataset.v;document.documentElement.dataset.theme=theme==="dark"?"dark":"";
+  document.querySelectorAll("#cTheme button").forEach(x=>x.classList.toggle("on",x===b));renderAll()});
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+view))});
+function fit(){const st=document.getElementById("stage"),w=document.getElementById("win"),s=Math.min(1,st.clientWidth/1240);w.style.transform=`scale(${s})`;st.style.height=800*s+"px"}
+addEventListener("resize",fit);
+const q=new URLSearchParams(location.search);
+if(q.get("theme")==="dark") document.querySelector('#cTheme button[data-v=dark]').click();
+if(q.get("sky")) sky=q.get("sky");
+if(q.get("view")) document.querySelector(`#seg button[data-v=${q.get("view")}]`).click();
+setSky(sky);fit();
+</script>
+</body>
+</html>

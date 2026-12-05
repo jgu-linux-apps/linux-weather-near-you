@@ -1,0 +1,190 @@
+# Linux-Weather-Near-You (linux-weather-near-you)
+
+**Current version: 0.1.2 (2026-12-06), the first public release.**
+
+In Polish the app is called **Pogoda Blisko Ciebie**.
+
+Weather for your **exact coordinates** on Ubuntu GNOME, not for the nearest big city. The app finds your location through the system's GeoClue service and tells you honestly how accurate it is. When the location is rough, it suggests choosing the place by hand. Every value comes from a named source with its fetch time.
+
+Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
+
+![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
+
+## Features (0.1.2)
+
+- **Location**:
+  - GeoClue2 over D-Bus, with the accuracy radius, the source (Wi-Fi, IP address, GPS) and a quality label.
+  - A warning when the accuracy is worse than 5 km.
+  - Clear messages when GeoClue is missing, access was denied, or Location Services are off.
+- **Places**:
+  - Search by name (Open-Meteo geocoding, in Polish or English).
+  - Exact coordinates (`50,0614 19,9366`, `50.0614, 19.9366`, `50.06N 19.94E`).
+  - Saved places.
+  - The forecast is always requested for coordinates. A name is only shown on screen.
+- **Forecast** from Open-Meteo (`best_match`):
+  - Current conditions: temperature, feels like, precipitation and its chance, wind and gusts, cloud cover, visibility, humidity, pressure, dew point, UV, sunrise and sunset.
+  - Precipitation for the next 4 hours in 15-minute steps.
+  - 48 hours, hour by hour.
+  - 14 days. Days 8–14 are marked as lower confidence.
+- **Honest data**:
+  - The footer shows the provider, licence, model, fetch time and the distance to the model's grid point.
+  - Missing values show "—".
+  - Nothing is made up.
+- **Automatic**:
+  - Shows the cached forecast at once.
+  - Refreshes every 30 minutes, and fetches again when you move more than 1 km.
+  - Works offline with the last data.
+  - Retries with a back-off and respects `Retry-After`.
+- **Aurora** light/dark theme:
+  - Follows the system or can be forced.
+  - Own title bar and a backdrop that matches the weather.
+- **Languages**: Polish (default) and English, switched in Settings.
+- **Optional place names** from OpenStreetMap (Nominatim), **off by default**. When you turn them on, coordinates rounded to about 100 m are sent, and only when your location changes.
+
+- **Town name without sending your location**: the nearest town comes from an offline GeoNames list shipped with the app. With a rough fix the app shows, for example, *Zakopane (nearby)* and offers *That's my place: Zakopane*. A saved place is then used automatically whenever the system's fix is rough and the place lies inside its uncertainty circle, while a precise fix (when you travel) still wins.
+- **Charts** (0.0.3):
+  - a meteogram for the next 24 hours (Now) and 48 hours: temperature with feels like, precipitation bars with chance and cloud cover, wind with the gust band;
+  - hover over the chart to read the values for any hour;
+  - a 24-hour trend in each tile;
+  - a missing value leaves a gap and is never drawn as zero.
+- **Day details** (click a day):
+  - minimum and maximum temperature, feels like, chance and amount of precipitation, wind and gusts, cloud cover, sunrise and sunset, and the conditions;
+  - the day's own hour-by-hour meteogram.
+- **Living backdrop**: sun with rays, drifting clouds, rain, lightning flashes, snow with flakes of different sizes, fog and a night sky with moon, stars and aurora, plus animated weather icons.
+  - All of it runs on one shared clock: 12 frames/s, or 24 for rain and snow.
+  - It stops when the window is hidden or minimized, when animations are off in Settings, or when the system's *Reduce animation* is on.
+- **Units**: °C or °F; km/h, m/s or mph.
+- **Top bar icon**: the weather glyph with the current temperature as text next to it, drawn by GNOME Shell in the panel's own font (Ayatana AppIndicator 3, menu over com.canonical.dbusmenu). The menu shows the place and conditions and has *Show window*, *Refresh* and *Quit*. Without the Ayatana library a Qt fallback paints the temperature into the icon.
+  - *Close to the top bar icon* is an option and is off by default.
+  - Without a tray host the window never vanishes: the app asks whether to quit or keep the window.
+
+- **Weather map** (*Map* tab, or click the feels-like, precipitation, wind or cloud tile):
+  - precipitation, temperature, wind (moving particles) and clouds hour by hour for 24 h, with a time line, *Play* and a legend;
+  - for precipitation the time line starts 2 hours back with real radar (RainViewer);
+  - the base map works offline: Natural Earth coasts, lakes and borders plus GeoNames towns, drawn in the Aurora style, so no map server sees where you look;
+  - the forecast comes from one Open-Meteo request for 81 points around you, kept for an hour.
+
+- **Storms** tab: the map on the thunderstorm-risk layer with a 100 km circle and a summary (*A thunderstorm is possible: Sun about 16:00, about 40 km SW of you*). The risk comes from the forecast: lightning potential (ICON-D2), CAPE and forecast thunderstorms. On top of it, **real lightning** of the last 30 minutes seen by the EUMETSAT MTG Lightning Imager satellite: dots coloured by age (0–5, 5–10, 10–20, 20–30 min), the newest pulsing, and the nearest strike in the summary (*Lightning in the last 30 min: nearest about 12 km SW of you, at 21:25*). Lightning within 30 km gives a notification, a banner and a stormy backdrop.
+- **Severe weather notifications**: heavy rain (≥ 4 mm/h or ≥ 10 mm in 3 h), snowstorm (≥ 1.5 cm/h with gusts ≥ 45 km/h, or ≥ 3 cm/h) and thunderstorm in the next 12 hours.
+  - One notification per event, plus a banner in the window.
+  - Switch them off as a whole or per kind in Settings.
+  - These are model-based hints, not official warnings.
+- **Dock icon with the temperature**: while the app runs, the dock icon carries the current temperature in a badge, drawn for the light or dark system theme; the plain icon comes back when the app quits (option in Settings).
+- The map shows the value of the layer at your place and next to each town.
+- The top bar menu has fold-out 3-day and 7-day forecasts.
+
+Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` full screen, `Ctrl+Q` quit.
+
+## Data sources
+
+| What | Source | Licence / terms |
+|---|---|---|
+| Forecast | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0; free API for non-commercial use |
+| Place search | Open-Meteo geocoding, [GeoNames](https://www.geonames.org/) data | CC BY 4.0 |
+| Place names (optional) | [Nominatim](https://nominatim.org/) / © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL, usage policy (max 1 request/s) |
+| Your location | GeoClue (system service) | — |
+| Town names (offline) | [GeoNames](https://www.geonames.org/) cities1000, shipped | CC BY 4.0 |
+| Base map (offline) | [Natural Earth](https://www.naturalearthdata.com/) 10m, shipped | public domain |
+| Lightning (last 30 min) | [EUMETSAT](https://www.eumetsat.int/) MTG Lightning Imager, Accumulated Flash Area via the public [EUMETView](https://view.eumetsat.int/) WMS (no account) | © EUMETSAT; one picture every 5 min for a box of about 8° × 5° around you, centre rounded to 0.25° |
+| Radar (map, last 2 h) | [RainViewer](https://www.rainviewer.com/) | free for personal / small-scale use; *Weather data by RainViewer* |
+| Font | [Outfit](https://github.com/Outfitio/Outfit-Fonts) | SIL OFL 1.1 |
+
+## Install
+
+Download `linux-weather-near-you_0.1.2_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+
+```bash
+sudo apt install ./linux-weather-near-you_0.1.2_all.deb
+```
+
+All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
+
+## Development
+
+```bash
+cd src
+dbus-run-session -- python3 -m unittest discover -s tests   # Qt tests need PySide6, run them on a private bus
+./linux-weather-near-you --debug          # run from the source tree
+bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<version>_all.deb
+```
+
+## Version history
+
+### 0.1.2 (2026-12-06): first public release
+
+- The mouse wheel (or two fingers on a touchpad) zooms the *Map* and *Storms* maps: one step per notch, with a short pause so a fast wheel does not jump over a step.
+- *14 days*: the detail tiles (feels like, precipitation, wind, clouds, sun, UV) are taller and their values larger; before, the line under the value (chance of rain, gusts) touched or crossed the tile's bottom edge.
+
+### 0.1.1 (2026-12-05): menu and first start (test build)
+
+- Everything from the 0.0.x test builds (see below), now published with a release .deb.
+- The ☰ menu: rows no longer seem to overlap. The glow at the top of the menu looked like a highlighted first row next to the real hover highlight; it is now a thin aurora line, and highlights keep a small gap between rows.
+- On first start the app asks the system (GeoClue) for your own location; there is no built-in default place. Until a fix arrives it offers to choose the place by hand.
+
+### 0.1.0 (2026-12-05): Aurora menu (test build)
+
+- The ☰ menu in the Aurora style: a rounded sheet with an aurora glow, line icons, a gradient highlight, a switch for *Full screen* and a red *Quit*. It opens leftwards from the button and is as wide as its longest item; before, it was the plain Qt menu, *Full screen* was indented and *Locate again* was cut off.
+
+### 0.0.9 (2026-12-05): real lightning, Aurora settings, temperature on the dock icon (test build)
+
+- Real lightning from the EUMETSAT MTG Lightning Imager satellite (public EUMETView service, no account needed): the last 30 minutes on the *Storms* map, the nearest strike in the summary, and a notification, banner and stormy backdrop when lightning is within 30 km. It can be switched off in Settings.
+- The dock icon shows the current temperature in a badge, readable with the light and the dark system theme.
+- Settings and About redone in the Aurora style: centred glass sheet with an aurora header, sections as cards, gradient switches. About now names the app *Linux Weather Near You* and lists all data sources.
+- When the window was not maximized, the backdrop's clouds and glows stopped 12 px short of the top and bottom edges, which showed as a darker band under the title bar and above the footer. The backdrop now fills the window and is cut to the rounded corners.
+- The map no longer shows "−0°" for values just below zero; they are rounded first (−0.3 → 0°, −0.6 → −1°).
+
+### 0.0.8 (2026-12-05): smooth map playback (test build)
+
+- Map playback no longer blinks. The forecast is interpolated in time (6 steps an hour) and shown as one picture that is replaced only when the next one is ready; radar frames also keep the old picture until the new one has loaded. Before, two half-transparent layers were cross-faded, which dimmed the map once per hour, and a new hour's image was briefly blank.
+- The map's forecast grid (81 points, which Open-Meteo counts as 81 calls) is also kept on disk for an hour, so restarting the app does not fetch it again. Tests never use the network.
+
+### 0.0.7 (2026-12-05): storms, notifications, forecast in the top bar (test build)
+
+- *Storms* tab (thunderstorm risk within 100 km, from the forecast) and a storm layer on the map.
+- Notifications about heavy rain, snowstorms and thunderstorms in the next 12 hours, with switches in Settings; the current warning also shows as a banner.
+- Map: the value at your place and next to towns.
+- Top bar menu: fold-out 3-day and 7-day forecasts.
+
+### 0.0.6 (2026-12-05): weather map, window to the front (test build)
+
+- Weather map with 24-hour playback (precipitation, temperature, wind particles, clouds) and the last 2 hours of radar; the tiles open it on their layer.
+- *Show window* brings the window in front of other windows: the panel's XDG activation token is taken from the ProvideXdgActivationToken call (libayatana-appindicator3 does not implement it) and handed to Qt.
+- The dock/menu icon follows light/dark, also while the app is closed (small helper started at login and by the app).
+- Today card: the sky reaches the card edges (it was cut 19 px below the top); clouds keep away from the rounded corners.
+
+### 0.0.5 (2026-12-05): working top bar menu, smooth clouds (test build)
+
+- Top bar: now uses Ayatana AppIndicator 3 (GTK menu over com.canonical.dbusmenu). The GLib-only Ayatana library used in 0.0.4 exports its menu as org.gtk.Menus, which the Ubuntu AppIndicator extension does not understand, so 0.0.4 showed an icon without a menu.
+- Backdrop: clouds, glows and sun rays are SVG images rasterised once. Vector radial gradients came out as hard blocks on NVIDIA/OpenGL. Clouds now drift in two layers (parallax) at a pace you can actually see.
+- GeoClue time-outs are recognised by their error code, also when the system message is translated (it arrived in Polish).
+
+### 0.0.4 (2026-12-05): readable top bar, bigger today card (test build)
+
+- Top bar: the temperature is a text label next to the weather icon (Ayatana AppIndicator), readable like the clock. *Quit* from the menu works; the old Qt menu was re-created on every settings change and the panel kept a copy whose actions were gone.
+- Location: a compact pin with the place name in the title bar; click it for the details (coordinates, accuracy, source) and actions.
+- GeoClue trouble (here the system service once failed to start within 90 s) no longer shows a big error when a location is in use: it becomes a note in the location card, and the app asks GeoClue again after 30 s, 2, 5 and 15 min.
+- Today card about twice as wide, with its own living sky behind the text. The tiles sit two per row; ▲ ▼ (or the mouse wheel) page through them.
+
+### 0.0.3 (2026-12-05): charts, living backdrop, top bar icon (test build)
+
+- Meteogram for 24 h, 48 h and each day; 24-hour trends in the tiles; day details with cloud cover and feels like.
+- Animated backdrop and icons on a capped shared clock, with an *Animations* switch.
+- Town name from an offline GeoNames list; *That's my place*; saved places used automatically when the fix is rough.
+- Units °C/°F and km/h, m/s, mph.
+- Top bar icon with the current temperature; optional close to the icon.
+- Outfit font bundled (SIL OFL 1.1). In Polish the app is named *Pogoda Blisko Ciebie*.
+- Hourly forecast now covers all 14 days. The cache format changed, so older cached data is fetched again.
+
+### 0.0.2 (2026-12-05): foundation (test build)
+
+- Project structure (Python + PySide6 + Qt Quick), GeoClue location, Open-Meteo forecast, cache, settings, Polish/English texts, unit tests, `.deb` packaging.
+
+### 0.0.1 (2026-12-05): Aurora mockup
+
+- Visual design for light and dark, the three views, the title bar, the app icon and the weather backdrops (`design/`).
+
+## Roadmap
+
+- A second forecast source (MET Norway), once its terms are accepted.
+- Autostart and start minimized.
+- Optional in-app question about using your location on first start, with a remembered answer.

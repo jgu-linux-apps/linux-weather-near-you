@@ -1,0 +1,19 @@
+singleton Theme 1.0 Theme.qml
+GlassCard 1.0 GlassCard.qml
+UiIcon 1.0 UiIcon.qml
+WeatherIcon 1.0 WeatherIcon.qml
+Caption 1.0 Caption.qml
+IconButton 1.0 IconButton.qml
+SkyBackground 1.0 SkyBackground.qml
+TitleBar 1.0 TitleBar.qml
+Banner 1.0 Banner.qml
+Footer 1.0 Footer.qml
+LocationDialog 1.0 LocationDialog.qml
+SettingsDialog 1.0 SettingsDialog.qml
+AuroraButton 1.0 AuroraButton.qml
+Meteogram 1.0 Meteogram.qml
+Sparkline 1.0 Sparkline.qml
+SunArc 1.0 SunArc.qml
+AuroraMenu 1.0 AuroraMenu.qml
+AuroraMenuItem 1.0 AuroraMenuItem.qml
+AuroraMenuSeparator 1.0 AuroraMenuSeparator.qml

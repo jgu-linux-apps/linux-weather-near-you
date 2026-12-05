@@ -1,0 +1,50 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 runs the tests, builds the .deb from src/ and publishes it,
+# together with a source archive, as a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the app version
+        run: |
+          VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' weathernear/version.py)
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match the app version (${VERSION})"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build the package (runs the core tests)
+        run: bash tools/build_deb.sh
+
+      - name: Collect release files
+        run: |
+          mkdir -p ../release
+          DEB=$(ls dist/*_${VERSION}_*.deb)
+          dpkg-deb -f "$DEB" Package Version Architecture
+          [ "$(dpkg-deb -f "$DEB" Version)" = "${VERSION}" ] || { echo "Package version differs from the tag"; exit 1; }
+          cp "$DEB" ../release/
+          git -C .. archive --format=tar.gz --prefix=linux-weather-near-you/ \
+            -o "release/linux-weather-near-you-${VERSION}-src.tar.gz" HEAD:src
+          ls -la ../release
+
+      - name: Publish the release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/* \
+            --title "linux-weather-near-you ${VERSION}" \
+            --notes "Install: \`sudo apt install ./$(basename release/*.deb)\`. Changes: see the version history in README.md."

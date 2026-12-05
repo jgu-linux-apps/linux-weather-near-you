@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Weather Near You
+Name[pl]=Pogoda Blisko Ciebie
+GenericName=Weather
+GenericName[pl]=Pogoda
+Comment=Weather for your exact location
+Comment[pl]=Pogoda dla Twojej dokładnej lokalizacji
+Exec=linux-weather-near-you
+Icon=linux-weather-near-you
+Terminal=false
+Categories=Utility;Qt;
+Keywords=weather;forecast;temperature;rain;wind;pogoda;prognoza;temperatura;deszcz;wiatr;
+StartupNotify=true
+StartupWMClass=com.jgu.LinuxWeatherNearYou
+X-GNOME-UsesNotifications=true
