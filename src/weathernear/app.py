@@ -63,6 +63,10 @@ def main(argv=None):
     app.setApplicationDisplayName("Linux Weather Near You")
     app.setApplicationVersion(VERSION)
     app.setOrganizationName("JGu")
+    from . import single
+    if not args.screenshot and single.activate_running():
+        logging.info("already running: asked that window to come to the front")
+        return 0
     root = data_root()
     app.setWindowIcon(QIcon(os.path.join(root, "icons", "hicolor", "scalable", "apps", "linux-weather-near-you.svg")))
 
@@ -127,10 +131,10 @@ def main(argv=None):
         dock.update()
         app.aboutToQuit.connect(dock.restore)
 
-    def show_window():
+    def show_window(token=None):
         """Bring the window to the front, also when other windows cover it. On Wayland only a
-        valid activation token (from the panel click) may raise a window."""
-        token = tray.take_activation_token()
+        valid activation token (from the panel click or a later dock launch) may raise a window."""
+        token = token or tray.take_activation_token()
         if token:
             os.environ["XDG_ACTIVATION_TOKEN"] = token     # Qt's Wayland plugin uses and clears it
         elif win.isVisible() and not win.isActive():
@@ -149,6 +153,9 @@ def main(argv=None):
     tray.showWindow.connect(show_window)
     tray.toggleWindow.connect(toggle_window)
     tray.quitRequested.connect(app.quit)
+    if not args.screenshot:             # a later launch (dock, menu) shows this window instead
+        instance = single.Server(lambda token: show_window(token or None))
+        app.aboutToQuit.connect(instance.close)
     app.aboutToQuit.connect(tray.hide)
     if args.screenshot:
         def shot():

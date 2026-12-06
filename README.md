@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.2 (2026-12-06), the first public release.**
+**Current version: 0.1.3 (2026-12-06).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.2)
+## Features (0.1.3)
 
 - **Location**:
   - GeoClue2 over D-Bus, with the accuracy radius, the source (Wi-Fi, IP address, GPS) and a quality label.
@@ -91,10 +91,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.2_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.3_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.2_all.deb
+sudo apt install ./linux-weather-near-you_0.1.3_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -109,6 +109,10 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.3 (2026-12-06): one window from the dock
+
+- The app runs once per session. Clicking its dock or menu icon while it already runs (also when it is hidden in the tray) now brings the existing window to the front; before, every click started another copy with another tray icon.
 
 ### 0.1.2 (2026-12-06): first public release
 
