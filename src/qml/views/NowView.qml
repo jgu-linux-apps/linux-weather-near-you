@@ -9,10 +9,12 @@ Item {
     id: v
     signal dayClicked(int index)
     signal openMap(string layer)
+    signal openMoon()
     readonly property var cur: App.view.current || ({})
     readonly property var units: App.view.units || ({ temp: "°C", wind: "km/h" })
     readonly property var hours24: (App.view.hours || []).slice(0, 24)
     readonly property var days: App.view.days || []
+    readonly property var moon: App.view.moon || ({})
     function tr(k) { return App.lang, App.t(k) }
     function series(key) { return hours24.map(h => h[key]) }
     // top row: room for the hero card's content, the rest goes to the 24 h meteogram
@@ -31,6 +33,14 @@ Item {
         property string value
         property string unit
         property string note
+        property string badge: "24 h"
+        property real noteRight: 0          // keeps the note clear of a visual on the right (Moon arc)
+        // the whole tile reacts, not only its chart area (the Moon on its arc sits above that area)
+        property bool clickable: false
+        readonly property bool hovered: tileHov.hovered
+        signal tapped()
+        HoverHandler { id: tileHov; enabled: tile.clickable; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: tile.clickable; onTapped: tile.tapped() }
         default property alias extra: viz.data
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -42,7 +52,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Caption { text: tile.caption; Layout.fillWidth: true }
-                Caption { text: "24 h"; font.letterSpacing: 0.5; opacity: 0.8; visible: tile.width > 200 }
+                Caption { text: tile.badge; font.letterSpacing: 0.5; opacity: 0.8; visible: tile.width > 200 }
             }
             Row {
                 spacing: 4
@@ -59,7 +69,7 @@ Item {
                     anchors.baseline: big.baseline
                 }
             }
-            Small { text: tile.note; maximumLineCount: 2; elide: Text.ElideRight }
+            Small { text: tile.note; maximumLineCount: 2; elide: Text.ElideRight; Layout.rightMargin: tile.noteRight }
             Item { id: viz; Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 24; Layout.topMargin: 4 }
         }
     }
@@ -207,12 +217,30 @@ Item {
                   note: (v.cur.pressure || "—") + " hPa · " + App.tf("w.dew", v.cur.dew || "—"),
                   series: "humidityRaw", tint: Theme.accent, min: 0, max: 100 },
                 { key: "uv", caption: v.tr("w.uv"), value: v.cur.uv || "—", unit: "",
-                  note: (v.cur.uvLevel || "") + " · " + App.tf("w.uv.max", v.cur.uvMax || "—"), series: "uvRaw", tint: "#eab308", min: 0, minMax: 3 }
+                  note: (v.cur.uvLevel || "") + " · " + App.tf("w.uv.max", v.cur.uvMax || "—"), series: "uvRaw", tint: "#eab308", min: 0, minMax: 3 },
+                // 7th tile: spans both columns of the last page, so that page has no empty slot
+                { key: "moon", caption: v.tr("moon.title"), value: v.moon.pct || "—", unit: "%", badge: v.tr("moon.week"), tint: Theme.accent,
+                  note: (v.moon.phase || "") + (v.moon.soon ? "\n" + v.moon.soon : ""), wide: true }
             ]
             readonly property int rows: Math.ceil(tiles.length / 2)
             readonly property int maxRow: Math.max(0, rows - 2)
             property int row: 0
             property int lastDir: 1
+            // the wheel anywhere over the tiles or the ▲ ● ▼ column turns the pages: one page per notch
+            // (angleDelta 120); a touchpad or a hi-res wheel sends many small deltas (sometimes only
+            // pixelDelta), so they are summed up first
+            WheelHandler {
+                objectName: "tilesWheel"
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                property real acc: 0
+                onWheel: (ev) => {
+                    acc += ev.angleDelta.y !== 0 ? ev.angleDelta.y : ev.pixelDelta.y * 4
+                    if (Math.abs(acc) >= 120) {
+                        tilesBox.go(acc < 0 ? 1 : -1)
+                        acc = 0
+                    }
+                }
+            }
             function go(d) {
                 const r = Math.max(0, Math.min(maxRow, row + d))
                 if (r === row) return
@@ -227,9 +255,6 @@ Item {
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    WheelHandler {
-                        onWheel: (ev) => tilesBox.go(ev.angleDelta.y < 0 ? 1 : -1)
-                    }
                     // the page in view: always a plain 2 × 2 grid; a page change slides + fades it in
                     GridLayout {
                         id: grid
@@ -244,17 +269,27 @@ Item {
                                 id: tl
                                 required property var modelData
                                 caption: modelData.caption; value: modelData.value; unit: modelData.unit; note: modelData.note
-                                readonly property var vals: v.series(modelData.series)
-                                // tiles with a map layer open the map on that layer
-                                HoverHandler { id: tileHover; enabled: !!tl.modelData.map; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { enabled: !!tl.modelData.map; onTapped: v.openMap(tl.modelData.map) }
-                                border.color: tileHover.hovered ? Theme.accent : Theme.glassLine
+                                badge: modelData.badge || "24 h"
+                                Layout.columnSpan: modelData.wide ? 2 : 1
+                                readonly property bool isMoon: modelData.key === "moon"
+                                noteRight: isMoon ? width * 0.5 : 0
+                                readonly property var vals: modelData.series ? v.series(modelData.series) : []
+                                // tiles with a map layer open the map, the Moon tile opens its big view
+                                clickable: !!tl.modelData.map || tl.isMoon
+                                onTapped: tl.isMoon ? v.openMoon() : v.openMap(tl.modelData.map)
+                                border.color: tl.hovered ? Theme.accent : Theme.glassLine
                                 UiIcon {
                                     visible: !!tl.modelData.map
                                     anchors { right: parent.right; bottom: parent.bottom; rightMargin: tl.modelData.key === "wind" ? 40 : 0 }
-                                    width: 15; height: 15; color: tileHover.hovered ? Theme.accent : Theme.fg3; name: "map"
+                                    width: 15; height: 15; color: tl.hovered ? Theme.accent : Theme.fg3; name: "map"
+                                }
+                                Loader {                    // only the Moon tile builds its sky
+                                    active: tl.isMoon
+                                    anchors.fill: parent
+                                    sourceComponent: MoonSky { moon: v.moon; arcTop: -tl.height * 0.42 }
                                 }
                                 Sparkline {
+                                    visible: !tl.isMoon
                                     anchors.fill: parent
                                     anchors.rightMargin: tl.modelData.key === "wind" ? 38 : 0
                                     values: tl.vals

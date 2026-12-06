@@ -32,6 +32,7 @@ ApplicationWindow {
     readonly property bool isDark: Theme.dark
     onDevDialogChanged: {
         if (devDialog === "location") locDialog.open()
+        else if (devDialog === "moon") moonDialog.open()
         else if (devDialog === "loccard") titleBar.openLocationCard()
         else if (devDialog === "menu") titleBar.openMenu()
         else if (devDialog) { settingsDialog.about = devDialog === "about"; settingsDialog.open() }
@@ -111,6 +112,36 @@ ApplicationWindow {
                       leftMargin: 20; rightMargin: 20; topMargin: 16; bottomMargin: 14 }
             spacing: 12
 
+            Banner {                       // a new release on GitHub (weathernear/updates.py)
+                id: updBanner
+                objectName: "updateBanner"
+                Layout.fillWidth: true
+                readonly property var u: App.updates
+                readonly property string st: u.state
+                readonly property string v: u.version
+                visible: ["available", "downloading", "installing", "installed", "latest", "error"].indexOf(st) >= 0
+                severity: st === "error" ? "error" : "info"
+                title: st === "available" ? App.tf("upd.avail.title", v)
+                     : st === "downloading" ? App.tf("upd.downloading", v) + " " + Math.round(u.progress * 100) + "%"
+                     : st === "installing" ? App.tf("upd.installing", v)
+                     : st === "installed" ? App.tf("upd.installed", v)
+                     : st === "latest" ? App.tf("upd.latest", u.current)
+                     : st === "error" ? u.error : ""
+                body: st === "available" ? win.tr("upd.avail.body")
+                    : st === "installing" ? win.tr("upd.installing.body")
+                    : st === "installed" ? win.tr("upd.installed.body") : ""
+                actionText: st === "available" ? win.tr("upd.install")
+                          : st === "installed" ? win.tr("upd.restart")
+                          : st === "latest" ? win.tr("upd.ok")
+                          : st === "error" ? win.tr("upd.retry") : ""
+                secondText: ["available", "installed", "error"].indexOf(st) >= 0 ? win.tr("upd.later") : ""
+                onAction: st === "available" ? u.install()
+                        : st === "installed" ? u.restart()
+                        : st === "error" ? (u.hasUpdate ? u.install() : u.checkNow())
+                        : u.dismiss()
+                onSecond: u.dismiss()
+            }
+
             // location problems first: they decide what the forecast is for
             Banner {
                 Layout.fillWidth: true
@@ -187,6 +218,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     onDayClicked: (i) => { daysView.sel = i; win.page = "d14" }
                     onOpenMap: (layer) => { mapView.mapLayer = layer; win.page = "map" }
+                    onOpenMoon: moonDialog.open()
                     visible: App.view.hasData === true
                     opacity: win.page === "now" ? 1 : 0
                     enabled: win.page === "now"
@@ -274,4 +306,5 @@ ApplicationWindow {
     }
     LocationDialog { id: locDialog; parent: Overlay.overlay }
     SettingsDialog { id: settingsDialog; parent: Overlay.overlay }
+    MoonDialog { id: moonDialog; parent: Overlay.overlay }
 }

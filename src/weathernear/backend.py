@@ -20,6 +20,7 @@ from .geo import distance_km, parse_coords, valid
 from .location import Location
 from .location.model import LOW_ACCURACY
 from .providers import PRIMARY, PROVIDERS
+from .updates import Updates
 from .version import VERSION
 
 log = logging.getLogger(__name__)
@@ -91,6 +92,8 @@ class Backend(QObject):
         self.tick = QTimer(self, interval=60 * 1000)        # roll "now" forward, re-check staleness
         self.tick.timeout.connect(self._rebuild)
 
+        self._updates = Updates(self.settings, self.pool, self.t, self)
+
         self.locator = None
         self._locator_factory = locator_factory
         self._geo_failures = 0
@@ -115,9 +118,11 @@ class Backend(QObject):
         self.tick.start()
         self.lightning_timer.start()
         self.refreshLightning()
+        self._updates.start()
         self._rebuild()
 
     def shutdown(self):
+        self._updates.stop()
         if self.locator:
             self.locator.stop()
         self.pool.shutdown(wait=False, cancel_futures=True)
@@ -745,6 +750,11 @@ class Backend(QObject):
     @Property(str, constant=True)
     def version(self):
         return VERSION
+
+    @Property(QObject, constant=True)
+    def updates(self):
+        """New releases on GitHub (weathernear/updates.py)."""
+        return self._updates
 
     @Slot(str, result=str)
     def t(self, key):

@@ -391,6 +391,33 @@ Popup {
                         onToggled: (on) => App.setReverseGeocoding(on)
                     }
                 }
+
+                Section {
+                    visible: !dlg.about
+                    title: dlg.tr("upd.sec")
+                    SwitchRow {
+                        objectName: "updateAutoRow"
+                        first: true
+                        title: dlg.tr("upd.auto"); body: dlg.tr("upd.auto.body")
+                        checked: App.updates.auto
+                        onToggled: (on) => App.updates.setAuto(on)
+                    }
+                    SetRow {
+                        title: dlg.tr("upd.now")
+                        body: App.updates.state === "checking" ? dlg.tr("upd.checking")
+                            : App.updates.hasUpdate ? App.tf("upd.avail.title", App.updates.version)
+                            : App.tf("upd.now.body", App.updates.current)
+                        AuroraButton {
+                            objectName: "updateCheckButton"
+                            text: App.updates.installed ? dlg.tr("upd.restart")
+                                : App.updates.hasUpdate ? dlg.tr("upd.install") : dlg.tr("upd.now")
+                            primary: App.updates.hasUpdate
+                            enabled: ["checking", "downloading", "installing"].indexOf(App.updates.state) < 0
+                            onClicked: App.updates.installed ? App.updates.restart()
+                                     : App.updates.hasUpdate ? App.updates.install() : App.updates.checkNow()
+                        }
+                    }
+                }
             }
         }
     }

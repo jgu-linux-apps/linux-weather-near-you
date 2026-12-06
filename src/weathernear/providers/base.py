@@ -77,6 +77,7 @@ class Day:
 class Quarter:
     time: int
     precipitation: Optional[float] = None      # mm in 15 min
+    weather_code: Optional[int] = None         # WMO code for those 15 min (trace precipitation)
 
 
 @dataclass

@@ -16,8 +16,20 @@ def offline_lightning():
     lightning.Monitor.__init__.__defaults__ = (no_net,)
 
 
+def offline_updates():
+    """Tests never ask GitHub for releases: the default check/download fail like offline.
+    Tests of the updater pass their own fakes."""
+    from weathernear import http, updater
+
+    def no_net(*a, **k):
+        raise http.NetworkError("offline (test)")
+    updater.check = no_net
+    updater.download = no_net
+
+
 def app():
     offline_lightning()
+    offline_updates()
     from PySide6.QtWidgets import QApplication
     a = QApplication.instance() or QApplication([])
     a.setQuitOnLastWindowClosed(False)

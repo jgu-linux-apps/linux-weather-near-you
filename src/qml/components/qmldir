@@ -17,3 +17,5 @@ SunArc 1.0 SunArc.qml
 AuroraMenu 1.0 AuroraMenu.qml
 AuroraMenuItem 1.0 AuroraMenuItem.qml
 AuroraMenuSeparator 1.0 AuroraMenuSeparator.qml
+MoonSky 1.0 MoonSky.qml
+MoonDialog 1.0 MoonDialog.qml

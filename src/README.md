@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.3 (2026-12-06).**
+**Current version: 0.1.11 (2026-12-06).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.3)
+## Features (0.1.11)
 
 - **Location**:
   - GeoClue2 over D-Bus, with the accuracy radius, the source (Wi-Fi, IP address, GPS) and a quality label.
@@ -26,7 +26,14 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
   - Precipitation for the next 4 hours in 15-minute steps.
   - 48 hours, hour by hour.
   - 14 days. Days 8–14 are marked as lower confidence.
+- **Moon** (a tile on the Now page):
+  - Phase name, illuminated part in %, days to the next full or new moon.
+  - Today's arc in the sky with moonrise and moonset and the Moon where it is now.
+  - Phases for today and the next 7 days.
+  - Click the tile for the big view: a large Moon, moonrise and moonset, age, distance from Earth, the next four phases with dates and the phases for 14 days.
+  - Everything is computed on your computer (Meeus' algorithms), no request leaves it. The Moon pictures are rendered from NASA's Lunar Reconnaissance Orbiter maps and mirrored in the southern hemisphere.
 - **Honest data**:
+  - Very light precipitation: Open-Meteo rounds amounts to 0.1 mm, so it can report *light rain* with 0.0 mm. The app then shows *< 0.1 mm*, *Very light precipitation (< 0.1 mm) in the next 4 hours*, and the map draws a faint glow where the model expects it.
   - The footer shows the provider, licence, model, fetch time and the distance to the model's grid point.
   - Missing values show "—".
   - Nothing is made up.
@@ -65,6 +72,11 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
   - the forecast comes from one Open-Meteo request for 81 points around you, kept for an hour.
 
 - **Storms** tab: the map on the thunderstorm-risk layer with a 100 km circle and a summary (*A thunderstorm is possible: Sun about 16:00, about 40 km SW of you*). The risk comes from the forecast: lightning potential (ICON-D2), CAPE and forecast thunderstorms. On top of it, **real lightning** of the last 30 minutes seen by the EUMETSAT MTG Lightning Imager satellite: dots coloured by age (0–5, 5–10, 10–20, 20–30 min), the newest pulsing, and the nearest strike in the summary (*Lightning in the last 30 min: nearest about 12 km SW of you, at 21:25*). Lightning within 30 km gives a notification, a banner and a stormy backdrop.
+- **Updates**:
+  - Once a day the app asks GitHub whether a newer release exists (on by default, switch in *Settings → Updates*, or *Check now*). GitHub sees only your IP address; no location or settings are sent.
+  - A new version gives one notification, a banner and an entry in the ☰ menu.
+  - *Update* downloads the release's `.deb` from this repository only, checks its size, the SHA-256 digest GitHub publishes with it and the package name and version, then installs it with `pkexec apt-get install` (the system asks for your password, never the app). Then *Restart* switches to the new version.
+  - A release without a digest is never installed by the app; you get its release page instead.
 - **Severe weather notifications**: heavy rain (≥ 4 mm/h or ≥ 10 mm in 3 h), snowstorm (≥ 1.5 cm/h with gusts ≥ 45 km/h, or ≥ 3 cm/h) and thunderstorm in the next 12 hours.
   - One notification per event, plus a banner in the window.
   - Switch them off as a whole or per kind in Settings.
@@ -87,14 +99,16 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 | Base map (offline) | [Natural Earth](https://www.naturalearthdata.com/) 10m, shipped | public domain |
 | Lightning (last 30 min) | [EUMETSAT](https://www.eumetsat.int/) MTG Lightning Imager, Accumulated Flash Area via the public [EUMETView](https://view.eumetsat.int/) WMS (no account) | © EUMETSAT; one picture every 5 min for a box of about 8° × 5° around you, centre rounded to 0.25° |
 | Radar (map, last 2 h) | [RainViewer](https://www.rainviewer.com/) | free for personal / small-scale use; *Weather data by RainViewer* |
+| Moon pictures (shipped) | NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO LROC colour mosaic and LOLA elevation), NASA Goddard Scientific Visualization Studio; rendered by `tools/gen_moon.py` | public domain (NASA) |
+| Updates | [GitHub Releases API](https://docs.github.com/en/rest/releases/releases) of this repository | once a day, no data besides the request itself |
 | Font | [Outfit](https://github.com/Outfitio/Outfit-Fonts) | SIL OFL 1.1 |
 
 ## Install
 
-Download `linux-weather-near-you_0.1.3_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.11_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.3_all.deb
+sudo apt install ./linux-weather-near-you_0.1.11_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -109,6 +123,48 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.11 (2026-12-06): the Moon, updates, very light rain
+
+Release with everything from the 0.1.4–0.1.10 test builds below, plus:
+
+- The condition keeps its plain name (*Light rain*) when the amount is below 0.1 mm; the 4-hour nowcast says *Very light precipitation (< 0.1 mm)*.
+
+### 0.1.10 (2026-12-06): very light precipitation (test build)
+
+- When the model's weather code says rain, drizzle or snow but the amount is below 0.1 mm, the condition, the precipitation tile, the 4-hour nowcast and the map now agree: *< 0.1 mm* and a faint glow on the precipitation map (the map also reads the grid's weather codes; the 15-minute nowcast now asks for weather codes too).
+
+### 0.1.9 (2026-12-06): rain falls from the cloud (test build)
+
+- The animated weather icon draws the cloud, the drops, the flakes and the fog lines in one square, so the rain and snow fall from under the cloud even where the layout gives the icon less room (the big icon on the Now page).
+- Snowflakes sway a little as they fall; the floating clouds move again.
+
+### 0.1.8 (2026-12-06): updates from GitHub (test build)
+
+- Daily check for a new release (on by default, switch and *Check now* in Settings), one notification per version, a banner and a ☰ menu entry.
+- *Update* downloads the `.deb`, verifies size, SHA-256 digest and package fields, installs it through `pkexec apt-get install` and offers a restart.
+
+### 0.1.7 (2026-12-06): brighter Moon shadow, wheel over the arrows (test build)
+
+- The Moon's shadowed part is brighter, so the whole Moon stays visible near the new moon.
+- The mouse wheel also turns the tile pages over the ▲ ● ▼ column, and over every tile; wheels and touchpads that send only pixel steps work too.
+
+### 0.1.6 (2026-12-06): tiles react everywhere (test build)
+
+- A tile that opens something (the map, the Moon's big view) now reacts to a click anywhere on it. Before, only its chart area at the bottom did, so clicking the Moon on its arc did nothing.
+- The mouse wheel turns the tile pages one notch at a time; small touchpad movements add up to one page instead of flying through all of them.
+
+### 0.1.5 (2026-12-06): the Moon, big (test build)
+
+- Click the Moon tile for a big view: large Moon, phase and illumination, moonrise and moonset, the Moon's age and distance from Earth, today's arc across the whole width, the next four principal phases with date and time, and the phases for 14 days.
+- The whole Moon is always visible now: the shadowed part shows the dimmed surface, so a thin crescent or a new moon no longer looks like a black disk.
+- Sharper Moon pictures (256 px), still smaller on disk (palette PNG).
+
+### 0.1.4 (2026-12-06): the Moon (test build)
+
+- New Moon tile on the Now page (last page of the tiles, full width): phase, illumination, next full or new moon, moonrise and moonset with the Moon on its arc, and the phases for the next 7 days.
+- Phases from Meeus' Astronomical Algorithms (within a minute), rise and set from a low-precision lunar position (within a few minutes). Computed locally.
+- Realistic Moon pictures, pre-rendered from NASA's public-domain LRO maps with the Sun's light for each of 30 phase steps.
 
 ### 0.1.3 (2026-12-06): one window from the dock
 

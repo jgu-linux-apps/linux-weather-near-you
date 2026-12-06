@@ -7,10 +7,10 @@ time zone), so QML only lays things out and this logic is unit-tested. Missing v
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import strings
+from . import moon, strings
 from .geo import distance_km, fmt_coords
 from .location.model import LOW_ACCURACY, quality
-from .weathercodes import describe
+from .weathercodes import TRACE_BELOW, describe, is_precip, is_trace
 
 DASH = "—"
 STALE_AFTER = 2 * 3600          # data older than this is flagged in the UI
@@ -196,6 +196,9 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
     cur_is_day = c.is_day if c and c.is_day is not None else True
     desc = describe(c.weather_code if c else None, cur_is_day)
     h0 = hours[0] if hours else None
+    # the model's code says precipitation, its amount is below 0.1 mm: "< 0,1 mm", not "0,0"
+    trace_now = bool(c and is_trace(c.weather_code, c.precipitation))
+    condition = T("cond." + desc["condition"])
 
     def day_label(d, i):
         dt = local(d.time + 43200, tz)            # midday avoids DST edge cases
@@ -218,7 +221,8 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         total = sum(q_mm)
         wet = lambda x: (x.precipitation or 0) >= WET_QUARTER  # noqa: E731
         if not any(wet(x) for x in q):
-            nowcast_text = T("w.nowcast.dry")
+            trace = trace_now or any(is_precip(x.weather_code) for x in q)
+            nowcast_text = T("w.nowcast.trace") if trace else T("w.nowcast.dry")
         elif wet(q[0]):
             dry = next((i for i, x in enumerate(q) if not wet(x)), None)
             nowcast_text = T("w.nowcast.until", min=dry * 15) if dry else T("w.nowcast.rain", mm=n(total, 1))
@@ -231,7 +235,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         "feels": tt(c.apparent) if c else DASH, "feelsDiff": n(u.t_delta(c.apparent - c.temperature)) + "°"
         if c and c.apparent is not None and c.temperature is not None else "",
         "feelsNote": feels_note, "actual": T("w.actual", t=tt(c.temperature) + "°") if c else "",
-        "condition": T("cond." + desc["condition"]), "icon": desc["icon"], "sky": desc["sky"], "isDay": cur_is_day,
+        "condition": condition, "trace": trace_now, "icon": desc["icon"], "sky": desc["sky"], "isDay": cur_is_day,
         "hi": tt(today.temp_max) if today else DASH, "lo": tt(today.temp_min) if today else DASH,
         "sunrise": hm(today.sunrise, tz) if today else DASH, "sunset": hm(today.sunset, tz) if today else DASH,
         "humidity": n(c.humidity) if c else DASH, "dew": tt(c.dew_point) + "°" if c else DASH,
@@ -244,7 +248,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         "uv": n(c.uv_index, 1) if c else DASH, "uvLevel": T("w.uv." + uv_level(c.uv_index)) if c and c.uv_index is not None else "",
         "uvRaw": c.uv_index if c and c.uv_index is not None else 0,
         "uvMax": n(today.uv_max, 1) if today else DASH,
-        "precip": n(c.precipitation, 1) if c else DASH,
+        "precip": ("< " + n(TRACE_BELOW, 1)) if trace_now else n(c.precipitation, 1) if c else DASH,
         "precipChance": n(h0.precipitation_probability) if h0 else DASH,
         "precipChanceRaw": h0.precipitation_probability if h0 and h0.precipitation_probability is not None else 0,
         "precipToday": n(today.precipitation_sum, 1, " mm") if today else DASH,
@@ -320,6 +324,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         "units": u.labels(),
         "hours": [hour_row(h, i) for i, h in enumerate(hours)],
         "days": [day_row(d, i) for i, d in enumerate(days)],
+        "moon": present_moon(now, fc.lat, fc.lon, tz, lang),
         "meta": {
             "provider": "Open-Meteo.com", "providerUrl": "https://open-meteo.com/", "license": "CC BY 4.0",
             "model": T("foot.model", model=fc.model), "fetched": fetched_txt,
@@ -328,4 +333,67 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
             "grid": T("loc.grid", dist=distance(grid_m, lang), elev=n(fc.elevation)) if grid_m is not None else "",
             "timezone": T("foot.tz", tz=fc.timezone),
         },
+    }
+
+
+_PRINCIPAL = {moon.NEW: 0, moon.FIRST: 2, moon.FULL: 4, moon.LAST: 6}
+_BETWEEN = {moon.NEW: 1, moon.FIRST: 3, moon.FULL: 5, moon.LAST: 7}
+
+
+def present_moon(now, lat, lon, tz, lang="pl"):
+    """The Moon tile: phase (named after the principal phase falling on today's local date, else
+    the stretch between two of them), illumination, next full/new moon, today's arc in the sky and
+    a strip of phase images for today + 7 days. Everything is computed locally."""
+    T = lambda k, **kw: strings.t(lang, k, **kw)  # noqa: E731
+    today = local(now, tz).date()
+    ev = moon.events(now - 9 * 86400, now + 32 * 86400)
+    on_today = [(t, q) for t, q in ev if local(t, tz).date() == today]
+    if on_today:
+        phase = _PRINCIPAL[on_today[0][1]]
+    else:
+        last = max(((t, q) for t, q in ev if t <= now), default=(None, moon.NEW))
+        phase = _BETWEEN[last[1]]
+
+    def soon():
+        nxt = [(t, q) for t, q in ev if q in (moon.NEW, moon.FULL) and local(t, tz).date() >= today]
+        if not nxt:
+            return ""
+        t, q = nxt[0]
+        what = "full" if q == moon.FULL else "new"
+        days = (local(t, tz).date() - today).days
+        if days == 0:
+            return T(f"moon.{what}.today", time=hm(t, tz))
+        if days == 1:
+            return T(f"moon.{what}.tomorrow")
+        return T(f"moon.{what}.in", n=days)
+
+    sk = moon.sky(now, lat, lon)
+    ill = moon.illumination(now) * 100
+    strip = []
+    for i in range(14):
+        d = today + timedelta(days=i)
+        noon = datetime(d.year, d.month, d.day, 12, tzinfo=tz).timestamp()
+        strip.append({"label": T("w.today") if i == 0 else strings.DAYS_SHORT[lang][d.weekday()],
+                      "frame": moon.frame(noon)})
+    months = strings.MONTHS[lang]
+
+    def when(t):
+        d = local(t, tz)
+        return f"{strings.DAYS_SHORT[lang][d.weekday()]} {d.day} {months[d.month - 1]} · {d:%H:%M}"
+
+    upcoming = [{"name": T(f"moon.p{_PRINCIPAL[q]}"), "when": when(t), "frame": moon.frame(t + 60)}
+                for t, q in ev if t > now][:4]
+    prev_new = moon.lunation(now)[0]
+    km = int(round(moon.distance_km(now) / 100.0) * 100)
+    return {
+        "pct": num(ill, 0, lang), "pctRaw": ill,
+        "age": T("moon.ageVal", d=num((now - prev_new) / 86400, 1, lang)),
+        "distance": (f"{km:,}".replace(",", "\u202f") if lang == "pl" else f"{km:,}") + " km",
+        "next": upcoming, "strip14": strip,
+        "phase": T(f"moon.p{phase}"), "phaseIndex": phase, "soon": soon(),
+        "frame": moon.frame(now), "mirror": lat < 0,
+        "up": sk["up"], "progress": sk["progress"],
+        "rise": hm(sk["rise"], tz) if sk["rise"] else DASH, "set": hm(sk["set"], tz) if sk["set"] else DASH,
+        "where": T("moon.up") if sk["up"] else T("moon.down"),
+        "strip": strip[:8],
     }

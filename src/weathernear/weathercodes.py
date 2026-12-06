@@ -38,6 +38,20 @@ CODES = {
 
 UNKNOWN = ("unknown", "clouds", "clouds", "clouds")
 
+# codes that mean something falls (drizzle, rain, snow, showers, thunderstorm)
+PRECIP = frozenset(c for c in CODES if 51 <= c <= 99)
+# Open-Meteo amounts come rounded to 0.1 mm: a precipitation code with 0.0 mm is a trace (< 0.1 mm)
+TRACE_BELOW = 0.1
+
+
+def is_precip(code):
+    return code in PRECIP
+
+
+def is_trace(code, mm):
+    """The model says it rains/snows, but less than the smallest amount it reports."""
+    return code in PRECIP and mm is not None and mm < TRACE_BELOW
+
 
 def describe(code, is_day=True):
     """Return dict(condition, icon, sky) for a WMO code; unknown codes say so instead of guessing."""

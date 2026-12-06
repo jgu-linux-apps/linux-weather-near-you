@@ -54,7 +54,7 @@ GlassCard {
             let s = r.toFixed(d); if (pl) s = s.replace(".", ","); return s.replace("-", "−")
         }
         if (layer === "temp") return n(v, 0) + "°"
-        if (layer === "precip") return v < 0.05 ? "0 mm" : n(v, 1) + " mm"
+        if (layer === "precip") return v < 0.015 ? "0 mm" : v < 0.05 ? "< " + n(0.1, 1) + " mm" : n(v, 1) + " mm"
         if (layer === "wind") return n(v, 0) + " km/h"
         if (layer === "clouds") return n(v, 0) + "%"
         return ""

@@ -48,7 +48,7 @@ def build_params(lat, lon):
         "timezone": "auto", "timeformat": "unixtime",
         "forecast_days": 14, "forecast_minutely_15": 16,      # hourly for all 14 days (day details)
         "current": ",".join(CURRENT), "hourly": ",".join(HOURLY), "daily": ",".join(DAILY),
-        "minutely_15": "precipitation",
+        "minutely_15": "precipitation,weather_code",
         "wind_speed_unit": "kmh", "temperature_unit": "celsius", "precipitation_unit": "mm",
     }
 
@@ -110,7 +110,8 @@ def parse(data, lat, lon, fetched_at=None):
         current=cur,
         hourly=_series(data.get("hourly"), HOUR_MAP, Hour, "hourly"),
         daily=_series(data.get("daily"), DAY_MAP, Day, "daily"),
-        quarters=_series(data.get("minutely_15"), {"precipitation": "precipitation"}, Quarter, "minutely_15"),
+        quarters=_series(data.get("minutely_15"), {"precipitation": "precipitation",
+                                                     "weather_code": "weather_code"}, Quarter, "minutely_15"),
     )
     if fc.is_empty():
         raise http.InvalidData("forecast is empty")

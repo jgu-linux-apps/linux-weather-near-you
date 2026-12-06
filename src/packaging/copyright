@@ -21,6 +21,13 @@ License: public-domain
  Land, lakes, coastline and country borders from Natural Earth 10m, simplified and
  cut into 2-degree cells (tools/build_basemap.py). Natural Earth data is in the public domain.
 
+Files: icons/moon/*.png
+Copyright: NASA Goddard Space Flight Center Scientific Visualization Studio
+License: public-domain
+ Rendered by tools/gen_moon.py from NASA's CGI Moon Kit (https://svs.gsfc.nasa.gov/4720):
+ the LRO LROC WAC colour mosaic and the LOLA elevation map. NASA imagery is not
+ protected by copyright in the United States.
+
 Files: fonts/Outfit-wght.ttf
 Copyright: 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 License: OFL-1.1

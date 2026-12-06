@@ -257,6 +257,16 @@ Rectangle {
                     checked: bar.window.visibility === Window.FullScreen
                     onTriggered: bar.window.toggleFullScreen()
                 }
+                AuroraMenuItem {
+                    objectName: "updateMenuItem"
+                    glyph: "download"
+                    text: App.updates.installed ? bar.tr("upd.restart")
+                        : App.updates.hasUpdate ? App.tf("upd.menu.install", App.updates.version)
+                        : bar.tr("upd.menu.check")
+                    enabled: ["checking", "downloading", "installing"].indexOf(App.updates.state) < 0
+                    onTriggered: App.updates.installed ? App.updates.restart()
+                               : App.updates.hasUpdate ? App.updates.install() : App.updates.checkNow()
+                }
                 AuroraMenuItem { glyph: "info"; text: bar.tr("action.about"); onTriggered: bar.aboutClicked() }
                 AuroraMenuSeparator {}
                 AuroraMenuItem { glyph: "power"; danger: true; text: bar.tr("action.quit"); onTriggered: Qt.quit() }

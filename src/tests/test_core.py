@@ -170,6 +170,31 @@ class Present(unittest.TestCase):
         d["minutely_15"]["precipitation"] = [0.0, 0.0, 0.2] + [0.0] * 13
         self.assertIn("Opady od", present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]["nowcast"])
 
+    def test_trace_precipitation_is_consistent(self):
+        """Open-Meteo: code 61 "slight rain" with 0.0 mm (amounts are rounded to 0.1 mm)."""
+        d = copy.deepcopy(FIXTURE)
+        d["current"]["weather_code"] = 61
+        d["current"]["precipitation"] = 0.0
+        d["minutely_15"]["precipitation"] = [0.0] * 16
+        d["minutely_15"]["weather_code"] = [61, 61] + [3] * 14
+        cur = present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]
+        self.assertEqual(cur["condition"], "Słaby deszcz")
+        self.assertEqual(cur["precip"], "< 0,1")
+        self.assertTrue(cur["trace"])
+        self.assertEqual(cur["nowcast"], strings.PL["w.nowcast.trace"])
+        self.assertEqual(cur["icon"], "rain")
+        # a measurable amount is not a trace; a dry code with 0.0 mm stays plain dry
+        d["current"]["precipitation"] = 0.3
+        cur = present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]
+        self.assertEqual(cur["condition"], "Słaby deszcz")
+        self.assertEqual(cur["precip"], "0,3")
+        d["current"]["weather_code"] = 3
+        d["current"]["precipitation"] = 0.0
+        d["minutely_15"]["weather_code"] = [3] * 16
+        cur = present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]
+        self.assertEqual(cur["nowcast"], strings.PL["w.nowcast.dry"])
+        self.assertFalse(cur["trace"])
+
     def test_missing_shows_dash(self):
         d = copy.deepcopy(FIXTURE)
         d["current"]["wind_speed_10m"] = None
@@ -478,8 +503,23 @@ class Maps(unittest.TestCase):
         g = self.maps.fetch_grid(self.view, get_json=fake, now=1000, disk=False)
         self.assertEqual(len(calls[0]["latitude"].split(",")), n * n)
         self.assertEqual(g["precip"][1][0][0], 0.5)
+        self.assertEqual(g["precip"][0][0][0], 0.0)     # no code: plain dry
         self.maps.fetch_grid(self.view, get_json=fake, now=1000 + 60, disk=False)
         self.assertEqual(len(calls), 1)                 # reused within the hour
+
+        def trace(url, params):
+            pts = len(params["latitude"].split(","))
+            hourly = {"time": [1, 2], "temperature_2m": [1.0, 2.0], "precipitation": [0.0, 0.0],
+                      "wind_speed_10m": [5.0, 6.0], "wind_direction_10m": [90.0, 90.0], "cloud_cover": [100, 100],
+                      "weather_code": [51, 3]}
+            return whttp.Response(200, [{"hourly": hourly, "utc_offset_seconds": 3600}] * pts, {})
+        self.maps._grid_cache.clear()
+        g = self.maps.fetch_grid(self.view, get_json=trace, now=1000, disk=False)
+        self.assertEqual(g["precip"][0][0][0], self.maps.TRACE)   # drizzle code, 0.0 mm → faint trace
+        self.assertEqual(g["precip"][1][0][0], 0.0)
+        self.assertGreater(self.maps.colour("precip", self.maps.TRACE)[3], 0)
+        self.assertEqual(self.maps.colour("precip", 0.0)[3], 0)
+        self.assertTrue(all(x["value"] >= 0.2 for x in self.maps.legend("precip")))
 
         def bad(url, params):
             return whttp.Response(200, [{"hourly": {}}], {})

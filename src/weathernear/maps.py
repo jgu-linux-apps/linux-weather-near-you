@@ -17,12 +17,14 @@ import time
 
 from . import http, places_db
 from .paths import cache_dir, write_atomic
+from .weathercodes import is_trace
 
 _BASE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "basemap.json.gz")
 _base = None
 _base_lock = threading.Lock()
 
 GRID = 9                     # forecast points per side
+TRACE = 0.04                 # stand-in mm for "precipitation code, 0.0 mm": a faint glow, "< 0,1 mm"
 GRID_TTL = 3600              # s, the forecast grid is reused for an hour
 RADAR_ZOOM = 7               # RainViewer free tier maximum
 RADAR_URL = "https://api.rainviewer.com/public/weather-maps.json"
@@ -172,6 +174,9 @@ def fetch_grid(view, get_json=http.get_json, now=None, disk=True):
            "temp": field("temperature_2m"), "precip": field("precipitation"), "wind": field("wind_speed_10m"),
            "dir": field("wind_direction_10m"), "clouds": field("cloud_cover")}
     cape, lpi, wc = field("cape"), field("lightning_potential"), field("weather_code")
+    # a precipitation code with 0.0 mm (amounts are rounded to 0.1 mm) is drawn as a faint trace
+    res["precip"] = [[[TRACE if is_trace(wc[h][i][j], res["precip"][h][i][j]) else res["precip"][h][i][j]
+                       for j in range(GRID)] for i in range(GRID)] for h in range(nh)]
     res["storm"] = [[[storm_risk(cape[h][i][j], lpi[h][i][j], wc[h][i][j]) for j in range(GRID)] for i in range(GRID)]
                     for h in range(nh)]
     _grid_cache.clear()
@@ -255,7 +260,7 @@ def wind_uv(grid, hour):
 # ---- colour fields ----------------------------------------------------------------------------
 SCALES = {
     # value, (r, g, b, a)
-    "precip": [(0.0, (90, 160, 255, 0)), (0.05, (90, 160, 255, 0)), (0.2, (80, 160, 255, 120)), (1.0, (40, 110, 240, 170)),
+    "precip": [(0.0, (90, 160, 255, 0)), (0.015, (90, 160, 255, 0)), (TRACE, (110, 170, 255, 60)), (0.05, (100, 165, 255, 70)), (0.2, (80, 160, 255, 120)), (1.0, (40, 110, 240, 170)),
                (3.0, (40, 200, 150, 190)), (6.0, (250, 210, 60, 205)), (12.0, (250, 120, 40, 215)), (25.0, (220, 40, 80, 225))],
     "temp": [(-20, (90, 60, 200, 150)), (-10, (70, 120, 240, 150)), (0, (110, 200, 250, 145)), (8, (110, 220, 160, 140)),
              (15, (240, 220, 90, 145)), (22, (250, 160, 60, 150)), (30, (235, 70, 60, 160)), (40, (170, 30, 90, 170))],
@@ -315,7 +320,7 @@ def field_values(grid, layer, hour, size=72, t=0.0):
 
 def legend(layer):
     return [{"value": v, "color": "#%02x%02x%02x" % c[:3], "alpha": c[3] / 255} for v, c in SCALES[layer]
-            if c[3] > 0 or v == SCALES[layer][-1][0]]
+            if (c[3] > 0 or v == SCALES[layer][-1][0]) and not (layer == "precip" and v < 0.2)]
 
 
 # ---- radar ------------------------------------------------------------------------------------

@@ -138,14 +138,92 @@ class Window(unittest.TestCase):
         box = self._find("tilesBox")
         self.assertIsNotNone(box)
         self.assertEqual(box.property("row"), 0)
-        self.assertEqual(box.property("maxRow"), 1)            # 6 tiles, 2 columns, 2 rows in view
+        self.assertEqual(box.property("maxRow"), 2)            # 7 tiles (Moon spans 2 columns), 2 rows in view
         from PySide6.QtCore import QMetaObject, Q_ARG
-        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
-        self.assertEqual(box.property("row"), 1)
-        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
-        self.assertEqual(box.property("row"), 1)                # stops at the last page
-        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", -1))
+        self.assertIsNone(self._find("moonSky"))                # the Moon is on the last page only
+        for _ in range(3):
+            QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
+        self.assertEqual(box.property("row"), 2)                # stops at the last page
+        self.assertTrue(self.wait(lambda: self._find("moonSky") is not None))
+        sky = self._find("moonSky")
+        self.assertTrue(sky.property("visible"))
+        moon = self.b.view["moon"]
+        self.assertEqual(len(moon["strip"]), 8)
+        self.assertTrue(0 <= moon["frame"] < 30)
+        self.assertFalse(moon["mirror"])                         # Zakopane: northern hemisphere
+        src = sky.property("strip")
+        self.assertEqual(len(src), 8)
+        QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", -2))
         self.assertEqual(box.property("row"), 0)
+
+    def test_moon_tile_opens_big_view(self):
+        from PySide6.QtCore import QMetaObject, Q_ARG
+        box = self._find("tilesBox")
+        for _ in range(2):
+            QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
+        dlg = self._find("moonDialog")
+        self.assertIsNotNone(dlg)
+        self.assertFalse(dlg.property("opened"))
+        self.win.setProperty("devDialog", "moon")           # same path as the tile's openMoon()
+        self.assertTrue(self.wait(lambda: dlg.property("opened")))
+        img = self._find("moonDialogImage")
+        self.assertTrue(img.property("source").toString().endswith(".png"))
+        self.assertEqual(len(self.b.view["moon"]["next"]), 4)
+        self.assertEqual(len(self.b.view["moon"]["strip14"]), 14)
+
+    def _qwin(self):
+        import shiboken6
+        from PySide6.QtQuick import QQuickWindow
+        return shiboken6.wrapInstance(shiboken6.getCppPointer(self.win)[0], QQuickWindow)
+
+    def _click(self, item, x, y):
+        """A real left click at (x, y) in the item's coordinates (above it when y < 0)."""
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+        qw = self._qwin()
+        p = item.mapToScene(QPointF(x, y))
+        for t, bs in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
+            QApplication.sendEvent(qw, QMouseEvent(t, p, qw.mapToGlobal(p), Qt.LeftButton, bs, Qt.NoModifier))
+        self.wait(lambda: False, 0.3)
+
+    def _wheel(self, item, dy, fx=0.5, fy=0.5):
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtWidgets import QApplication
+        qw = self._qwin()
+        p = item.mapToScene(QPointF(item.width() * fx, item.height() * fy))
+        QApplication.sendEvent(qw, QWheelEvent(p, qw.mapToGlobal(p), QPoint(0, 0), QPoint(0, dy), Qt.NoButton,
+                                               Qt.NoModifier, Qt.NoScrollPhase, False))
+        self.wait(lambda: False, 0.1)
+
+    def test_mouse_wheel_pages_tiles(self):
+        box = self._find("tilesBox")
+        self.win.resize(1320, 860)
+        self.wait(lambda: False, 0.3)
+        self._wheel(box, -120)                                  # one notch down = next page
+        self.assertEqual(box.property("row"), 1)
+        for _ in range(5):                                      # touchpad: small deltas add up to one page
+            self._wheel(box, 24)
+        self.assertEqual(box.property("row"), 0)
+        self._wheel(box, -120, fx=0.25, fy=0.25)                # over a tile
+        self.assertEqual(box.property("row"), 1)
+        self._wheel(box, -120, fx=1.0 - 10 / box.width())       # over the ▲ ● ▼ column
+        self.assertEqual(box.property("row"), 2)
+
+    def test_click_on_moon_arc_opens_big_view(self):
+        from PySide6.QtCore import QMetaObject, Q_ARG
+        self.win.resize(1320, 860)
+        box = self._find("tilesBox")
+        for _ in range(3):
+            QMetaObject.invokeMethod(box, "go", Q_ARG("QVariant", 1))
+        self.assertTrue(self.wait(lambda: self._find("moonSky") is not None))
+        sky = self._find("moonSky")
+        dlg = self._find("moonDialog")
+        self.wait(lambda: False, 0.5)
+        # the Moon on its arc is drawn above the tile's chart area: clicking it must open the view
+        self._click(sky, sky.width() * 0.75, -20)
+        self.assertTrue(self.wait(lambda: dlg.property("opened")), "click on the Moon tile did nothing")
 
     def test_map_page_opens(self):
         mv = self._find("mapView")
@@ -162,7 +240,17 @@ class Window(unittest.TestCase):
 
     def _find(self, name):
         from PySide6.QtCore import QObject
-        return self.win.findChild(QObject, name)
+        return self.win.findChild(QObject, name) or self._find_item(self.win.contentItem(), name)
+
+    def _find_item(self, item, name):
+        """Items made by a Repeater have a visual parent only, so findChild() cannot see them."""
+        for ch in item.childItems():
+            if ch.objectName() == name:
+                return ch
+            hit = self._find_item(ch, name)
+            if hit is not None:
+                return hit
+        return None
 
     def test_map_never_shows_negative_zero(self):
         from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG
@@ -220,7 +308,7 @@ class Window(unittest.TestCase):
         from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG
         from PySide6.QtQuick import QQuickItem
         n = menu.property("count")
-        self.assertEqual(n, 8)                                   # 6 items + 2 separators
+        self.assertEqual(n, 9)                                   # 7 items + 2 separators
         width = menu.property("width")
         for i in range(n):
             it = QMetaObject.invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem), Q_ARG(int, i))

@@ -33,6 +33,9 @@ DEFAULTS = {
     "lightning": True,             # real lightning from EUMETSAT (MTG Lightning Imager), every 5 min
     "dock_temp": True,             # current temperature drawn on the dock icon
     "notified": {},                # announced events {key: unix time}, kept two days
+    "update_check": True,          # ask GitHub for a new release once a day
+    "update_last_check": 0,        # unix time of the last check
+    "update_notified": "",         # version already announced by a notification
 }
 
 
@@ -94,6 +97,11 @@ class Settings:
         d["close_to_tray"] = bool(d["close_to_tray"])
         for k in ("alerts", "alert_rain", "alert_snow", "alert_storm"):
             d[k] = bool(d[k])
+        d["update_check"] = bool(d["update_check"])
+        if not isinstance(d["update_last_check"], (int, float)):
+            d["update_last_check"] = 0
+        if not isinstance(d["update_notified"], str):
+            d["update_notified"] = ""
         if not isinstance(d["notified"], dict):
             d["notified"] = {}
         if not isinstance(d["window"], dict):
