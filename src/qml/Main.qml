@@ -33,6 +33,7 @@ ApplicationWindow {
     onDevDialogChanged: {
         if (devDialog === "location") locDialog.open()
         else if (devDialog === "moon") moonDialog.open()
+        else if (devDialog === "consent") consentDialog.open()
         else if (devDialog === "loccard") titleBar.openLocationCard()
         else if (devDialog === "menu") titleBar.openMenu()
         else if (devDialog) { settingsDialog.about = devDialog === "about"; settingsDialog.open() }
@@ -157,13 +158,15 @@ ApplicationWindow {
             Banner {
                 Layout.fillWidth: true
                 visible: (App.location.error || "").length > 0 && !App.location.known
-                severity: App.location.known ? "warning" : "error"
+                // "not asked yet" / "turned off" is the person's choice, not a failure
+                severity: noConsent ? "info" : App.location.known ? "warning" : "error"
                 title: App.location.error || ""
                 body: (App.location.isLast ? win.tr("loc.last") + ": " + (App.location.coords || "") + ". " : "") + win.tr("loc.err.hint")
+                readonly property bool noConsent: App.location.errorKind === "consent" || App.location.errorKind === "off"
                 actionText: win.tr("loc.pick")
-                secondText: App.location.errorKind === "disabled" ? "" : win.tr("loc.refresh")
+                secondText: noConsent ? win.tr("consent.enable") : App.location.errorKind === "disabled" ? "" : win.tr("loc.refresh")
                 onAction: locDialog.open()
-                onSecond: App.relocate()
+                onSecond: noConsent ? consentDialog.open() : App.relocate()
             }
             Banner {                       // severe weather in the next hours (forecast based)
                 Layout.fillWidth: true
@@ -205,12 +208,20 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         Layout.maximumWidth: 520; wrapMode: Text.WordWrap
                     }
-                    AuroraButton {
+                    RowLayout {
                         visible: !App.location.known
-                        primary: true
-                        text: win.tr("loc.pick")
                         Layout.alignment: Qt.AlignHCenter
-                        onClicked: locDialog.open()
+                        spacing: 10
+                        AuroraButton {
+                            visible: App.location.mode === "auto" && App.locationConsent !== "yes"
+                            text: win.tr("consent.allow")
+                            onClicked: consentDialog.open()
+                        }
+                        AuroraButton {
+                            primary: true
+                            text: win.tr("loc.pick")
+                            onClicked: locDialog.open()
+                        }
                     }
                 }
 
@@ -307,4 +318,11 @@ ApplicationWindow {
     LocationDialog { id: locDialog; parent: Overlay.overlay }
     SettingsDialog { id: settingsDialog; parent: Overlay.overlay }
     MoonDialog { id: moonDialog; parent: Overlay.overlay }
+    ConsentDialog { id: consentDialog; parent: Overlay.overlay; onPickPlace: locDialog.open() }
+    // "use your location?": on a first start, and when "My location" is picked after a no
+    Connections { target: App; function onConsentRequested() { consentDialog.open() } }
+    Timer {
+        interval: 400; running: true
+        onTriggered: if (App.locationConsent === "ask" && App.location.mode === "auto" && !win.devDialog) consentDialog.open()
+    }
 }

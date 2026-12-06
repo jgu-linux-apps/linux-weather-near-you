@@ -15,6 +15,7 @@ DEFAULTS = {
     "language": "pl",              # "pl" | "en"
     "theme": "system",             # "system" | "light" | "dark"
     "location_mode": "auto",       # "auto" = GeoClue, "place" = a saved/manual place
+    "location_consent": None,      # GeoClue allowed in the app: None = not asked yet, True, False
     "active_place": None,          # index into places when location_mode == "place"
     "places": [],                  # [{"name", "lat", "lon", "detail"}]
     "last_location": None,         # last GeoClue fix: {"lat","lon","accuracy","timestamp","description"}
@@ -63,6 +64,9 @@ class Settings:
         for key, value in stored.items():
             if key in DEFAULTS:
                 self.data[key] = value
+        if "location_consent" not in stored:
+            # settings from before 0.1.12: this person already uses the app with GeoClue; don't ask
+            self.data["location_consent"] = True
         self._sanitize()
 
     def _sanitize(self):
@@ -73,6 +77,8 @@ class Settings:
             d["theme"] = "system"
         if d["location_mode"] not in ("auto", "place"):
             d["location_mode"] = "auto"
+        if d["location_consent"] not in (None, True, False):
+            d["location_consent"] = None
         places = []
         for p in d["places"] if isinstance(d["places"], list) else []:
             try:

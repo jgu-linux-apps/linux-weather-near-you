@@ -48,6 +48,7 @@ class Backend(QObject):
     mapChanged = Signal()
     _mapped = Signal(object)
     lightningChanged = Signal()
+    consentRequested = Signal()         # QML opens the "use your location?" question
     _lightning_done = Signal(object)
 
     def __init__(self, settings=None, cache=None, provider=None, locator_factory=None, parent=None,
@@ -105,6 +106,8 @@ class Backend(QObject):
         self.cache.prune()
         if self.settings.get("location_mode") == "place":
             self._use_place(self.settings.get("active_place"), fetch=False)
+        elif not self._geo_allowed():
+            self.loc_error = self._consent_error()        # no GeoClue until the person says yes
         else:
             last = self.settings.get("last_location")
             if isinstance(last, dict) and valid(last.get("lat"), last.get("lon")):
@@ -128,7 +131,45 @@ class Backend(QObject):
         self.pool.shutdown(wait=False, cancel_futures=True)
 
     # ---- location ------------------------------------------------------------------------
+    def _geo_allowed(self):
+        return self.settings.get("location_consent") is True
+
+    def _consent_error(self):
+        return "consent" if self.settings.get("location_consent") is None else "off"
+
+    @Property(str, notify=settingsChanged)
+    def locationConsent(self):
+        """"ask" (not answered yet), "yes" or "no"."""
+        c = self.settings.get("location_consent")
+        return "ask" if c is None else "yes" if c else "no"
+
+    @Slot(bool)
+    def setLocationConsent(self, on):
+        """The answer to "use your location?" (first start, Settings, or "My location" after a no).
+        No: GeoClue stops and the remembered GeoClue position is forgotten; a chosen place stays."""
+        self.settings.set("location_consent", bool(on))
+        self.settingsChanged.emit()
+        if on:
+            if self.settings.get("location_mode") == "auto":
+                self.useAutoLocation()
+            return
+        self._stop_locator()
+        self.geo_retry.stop()
+        if self.locator:
+            self.locator = None
+        self._last_fix = None
+        self.settings.set("last_location", None)
+        if self.loc and self.loc.source != "place":
+            self.loc, self.forecast = None, None
+        if self.settings.get("location_mode") == "auto":
+            self.loc_error = "off"
+        self._rebuild()
+
     def _start_locator(self):
+        if not self._geo_allowed():
+            self.loc_error = self._consent_error()
+            self.locating = False
+            return
         from .location.geoclue import location_services_enabled
         if location_services_enabled() is False:
             self.loc_error = "disabled"
@@ -150,7 +191,7 @@ class Backend(QObject):
         self.locating = False
 
     def _on_fix(self, fix):
-        if self.settings.get("location_mode") != "auto":
+        if self.settings.get("location_mode") != "auto" or not self._geo_allowed():
             return
         self.locating = False
         self.loc_error = None
@@ -799,6 +840,14 @@ class Backend(QObject):
         self.settings.data["location_mode"] = "auto"
         self.settings.set("active_place", None)
         self.settingsChanged.emit()
+        if not self._geo_allowed():
+            # "My location" without a yes: no position yet, ask first
+            if self.loc and self.loc.source == "place":
+                self.loc, self.forecast = None, None
+            self.loc_error = self._consent_error()
+            self._rebuild()
+            self.consentRequested.emit()
+            return
         if self.loc and self.loc.source == "place":
             self.loc, self.forecast = None, None
             last = self.settings.get("last_location")

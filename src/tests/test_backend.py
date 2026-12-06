@@ -77,6 +77,7 @@ class BackendFlow(unittest.TestCase):
             self.locators.append(loc)
             return loc
         self.settings = Settings(os.path.join(self.tmp.name, "settings.json"))
+        self.settings.data["location_consent"] = True        # answered "yes" (see Consent tests)
         self.b = Backend(settings=self.settings, cache=ForecastCache(os.path.join(self.tmp.name, "cache")),
                          provider=self.provider, locator_factory=factory)
 
@@ -92,6 +93,63 @@ class BackendFlow(unittest.TestCase):
             if cond():
                 return True
         return False
+
+    # ---- in-app location consent (0.1.12) ----
+    def fresh(self):
+        self.settings.data["location_consent"] = None          # a first start: nothing answered yet
+
+    def fix(self, lat=50.0614, lon=19.9366):
+        self.locators[-1].on_fix({"lat": lat, "lon": lon, "accuracy": 40.0, "description": "WiFi",
+                                  "timestamp": int(time.time())})
+
+    def test_first_start_asks_before_geoclue(self):
+        self.fresh()
+        self.settings.data["last_location"] = {"lat": 49.299, "lon": 19.9489, "accuracy": 30, "description": "",
+                                               "timestamp": 1}
+        asked = []
+        self.b.consentRequested.connect(lambda: asked.append(1))
+        self.b.start()
+        self.assertEqual(self.locators, [])                    # GeoClue not even created
+        self.assertEqual(self.b.locationConsent, "ask")
+        self.assertEqual(self.b.location["errorKind"], "consent")
+        self.assertFalse(self.b.location["known"])             # an old position is not used either
+        self.assertEqual(self.provider.calls, [])
+        self.b.setLocationConsent(True)
+        self.assertEqual(self.b.locationConsent, "yes")
+        self.assertEqual(self.locators[0].started, 1)
+        self.fix()
+        self.assertTrue(self.wait(lambda: self.b.view.get("hasData")))
+        self.assertTrue(self.settings.get("location_consent"))
+
+    def test_no_forgets_the_position_and_keeps_places(self):
+        self.b.start()
+        self.fix()
+        self.assertTrue(self.wait(lambda: self.b.view.get("hasData")))
+        self.b.setLocationConsent(False)
+        self.assertEqual(self.b.locationConsent, "no")
+        self.assertIsNone(self.settings.get("last_location"))
+        self.assertFalse(self.b.location["known"])
+        self.assertEqual(self.b.location["errorKind"], "off")
+        self.assertFalse(self.b.view.get("hasData"))
+        self.fix(49.299, 19.9489)                              # a late fix from GeoClue is ignored
+        self.assertFalse(self.b.location["known"])
+        # a place still works without GeoClue
+        self.assertEqual(self.b.useCoordinates("49.299, 19.9489", "Zakopane"), "")
+        self.assertTrue(self.wait(lambda: self.b.view.get("hasData")))
+        self.assertEqual(self.b.location["title"], "Zakopane")
+
+    def test_my_location_after_no_asks_again(self):
+        self.settings.data["location_consent"] = False
+        self.b.start()
+        self.assertEqual(self.locators, [])
+        self.assertEqual(self.b.location["errorKind"], "off")
+        asked = []
+        self.b.consentRequested.connect(lambda: asked.append(1))
+        self.b.relocate()
+        self.assertEqual(asked, [1])
+        self.assertEqual(self.locators, [])
+        self.b.setLocationConsent(True)
+        self.assertEqual(self.locators[0].started, 1)
 
     def test_fix_fetches_and_presents(self):
         self.b.start()

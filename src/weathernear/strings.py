@@ -29,6 +29,19 @@ PL = {
     "loc.err.soft": "{what} Używam ostatniej znanej lokalizacji i spróbuję ponownie za chwilę.",
     "loc.err.failed": "Nie udało się ustalić lokalizacji.",
     "loc.err.hint": "Możesz wskazać miejsce ręcznie.",
+    "loc.err.consent": "Czekam na Twoją zgodę na użycie lokalizacji.",
+    "loc.err.off": "Lokalizacja z systemu jest wyłączona w aplikacji.",
+    "consent.title": "Pokazać pogodę tam, gdzie jesteś?",
+    "consent.body": "Aplikacja może zapytać system (GeoClue) o Twoje położenie: z sieci Wi-Fi, adresu IP lub GPS. "
+                    "Współrzędne trafiają tylko do Open-Meteo, żeby pobrać prognozę dla tego miejsca. Nazwę "
+                    "najbliższej miejscowości aplikacja bierze z listy zapisanej na komputerze.",
+    "consent.note": "Odpowiedź zostanie zapamiętana. Zmienisz ją w Ustawieniach → Prywatność.",
+    "consent.allow": "Użyj mojej lokalizacji",
+    "consent.deny": "Wskażę miejsce sam",
+    "consent.enable": "Włącz lokalizację",
+    "set.geo": "Lokalizacja z systemu (GeoClue)",
+    "set.geo.body": "Wi-Fi, adres IP lub GPS. Współrzędne trafiają tylko do Open-Meteo po prognozę. Po wyłączeniu "
+                    "aplikacja zapomina ostatnie położenie i pokazuje pogodę dla wybranego miejsca.",
     "loc.err.none": "Nie wiadomo jeszcze, dla jakiego miejsca pokazać pogodę.",
     "loc.pick": "Wskaż miejsce", "loc.use_auto": "Użyj mojej lokalizacji (GeoClue)",
     "loc.refresh": "Ustal lokalizację ponownie",
@@ -225,6 +238,19 @@ EN = {
     "loc.err.soft": "{what} Using the last known location; I will try again shortly.",
     "loc.err.failed": "Your location could not be found.",
     "loc.err.hint": "You can choose the place by hand.",
+    "loc.err.consent": "Waiting for your permission to use your location.",
+    "loc.err.off": "Location from the system is turned off in the app.",
+    "consent.title": "Show the weather where you are?",
+    "consent.body": "The app can ask the system (GeoClue) where you are: from Wi-Fi networks, your IP address or GPS. "
+                    "The coordinates go only to Open-Meteo, to get the forecast for that point. The name of the "
+                    "nearest town comes from a list stored on your computer.",
+    "consent.note": "Your answer is remembered. You can change it in Settings → Privacy.",
+    "consent.allow": "Use my location",
+    "consent.deny": "I'll pick a place",
+    "consent.enable": "Turn on location",
+    "set.geo": "Location from the system (GeoClue)",
+    "set.geo.body": "Wi-Fi, IP address or GPS. The coordinates go only to Open-Meteo for the forecast. When off, the "
+                    "app forgets the last position and shows the weather for a place you pick.",
     "loc.err.none": "There is no place to show the weather for yet.",
     "loc.pick": "Choose place", "loc.use_auto": "Use my location (GeoClue)",
     "loc.refresh": "Locate again",

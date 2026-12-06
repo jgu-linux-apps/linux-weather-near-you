@@ -61,6 +61,7 @@ class Window(unittest.TestCase):
             self.locators.append(FakeLocator(fix, err))
             return self.locators[-1]
         self.settings = Settings(os.path.join(self.tmp.name, "settings.json"))
+        self.settings.data["location_consent"] = True        # answered "yes" (see Consent tests)
         self.b = Backend(settings=self.settings, cache=ForecastCache(os.path.join(self.tmp.name, "c")),
                          provider=self.provider, locator_factory=factory)
         self.system = System(ROOT)
@@ -251,6 +252,23 @@ class Window(unittest.TestCase):
             if hit is not None:
                 return hit
         return None
+
+    def test_location_question_after_no(self):
+        """No → the place stays; "My location" asks again; the Aurora question's yes starts GeoClue."""
+        self.b.setLocationConsent(False)
+        dlg = self._find("consentDialog")
+        self.assertFalse(dlg.property("opened"))
+        started = len(self.locators)
+        self.b.relocate()
+        self.assertTrue(self.wait(lambda: dlg.property("opened")))
+        title = self._find("consentTitle")
+        self.assertEqual(title.property("text"), "Pokazać pogodę tam, gdzie jesteś?")
+        allow = self._find("consentAllow")
+        self._click(allow, allow.property("width") / 2, allow.property("height") / 2)
+        self.assertTrue(self.wait(lambda: not dlg.property("visible")))
+        self.assertEqual(self.b.locationConsent, "yes")
+        self.assertGreater(sum(l.started for l in self.locators), 0)
+        self.assertGreaterEqual(len(self.locators), started)
 
     def test_map_never_shows_negative_zero(self):
         from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG

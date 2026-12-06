@@ -19,3 +19,4 @@ AuroraMenuItem 1.0 AuroraMenuItem.qml
 AuroraMenuSeparator 1.0 AuroraMenuSeparator.qml
 MoonSky 1.0 MoonSky.qml
 MoonDialog 1.0 MoonDialog.qml
+ConsentDialog 1.0 ConsentDialog.qml

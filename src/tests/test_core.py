@@ -417,6 +417,20 @@ class Config(unittest.TestCase):
             s.set("language", "en")
             self.assertEqual(Settings(p).get("language"), "en")
 
+    def test_location_consent_migration(self):
+        """A first start asks; settings from before 0.1.12 count as an earlier yes."""
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "settings.json")
+            self.assertIsNone(Settings(p).get("location_consent"))
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"language": "pl", "last_location": None}, f)
+            self.assertIs(Settings(p).get("location_consent"), True)
+            s = Settings(p)
+            s.set("location_consent", False)
+            self.assertIs(Settings(p).get("location_consent"), False)
+            s.set("location_consent", "maybe")
+            self.assertIsNone(Settings(p).get("location_consent"))
+
 
 class Quality(unittest.TestCase):
     def test_levels(self):

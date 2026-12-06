@@ -385,7 +385,13 @@ Popup {
                     visible: !dlg.about
                     title: dlg.tr("set.sec.privacy")
                     SwitchRow {
+                        objectName: "geoConsentRow"
                         first: true
+                        title: dlg.tr("set.geo"); body: dlg.tr("set.geo.body")
+                        checked: App.locationConsent === "yes"
+                        onToggled: (on) => App.setLocationConsent(on)
+                    }
+                    SwitchRow {
                         title: dlg.tr("set.reverse"); body: dlg.tr("set.reverse.body")
                         checked: App.reverseGeocoding
                         onToggled: (on) => App.setReverseGeocoding(on)

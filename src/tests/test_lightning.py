@@ -145,6 +145,7 @@ class BackendLightning(unittest.TestCase):
                 return whttp.Response(200, caps.encode(), {})
             return wms(url, params)
         self.settings = Settings(os.path.join(self.tmp.name, "settings.json"))
+        self.settings.data["location_consent"] = True        # answered "yes" (see Consent tests)
         self.b = Backend(settings=self.settings, cache=ForecastCache(os.path.join(self.tmp.name, "c")),
                          provider=FakeProvider(), locator_factory=lambda f, e: FakeLocator(f, e),
                          lightning_monitor=lightning.Monitor(get_bytes=fake))

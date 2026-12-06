@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.11 (2026-12-06).**
+**Current version: 0.1.12 (2026-12-06).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,9 +10,10 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.11)
+## Features (0.1.12)
 
 - **Location**:
+  - Asked first: on the first start the app asks *Show the weather where you are?* before it talks to GeoClue. The answer is remembered and can be changed in *Settings → Privacy*. With *No* the app forgets the last GeoClue position and shows the weather for a place you pick. (People upgrading from 0.1.11 or older are not asked again.)
   - GeoClue2 over D-Bus, with the accuracy radius, the source (Wi-Fi, IP address, GPS) and a quality label.
   - A warning when the accuracy is worse than 5 km.
   - Clear messages when GeoClue is missing, access was denied, or Location Services are off.
@@ -105,10 +106,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.11_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.12_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.11_all.deb
+sudo apt install ./linux-weather-near-you_0.1.12_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -123,6 +124,11 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.12 (2026-12-06): location only with your yes
+
+- First start: an Aurora question before GeoClue is used (*Use my location* / *I'll pick a place*), remembered, with a switch in *Settings → Privacy*. Existing settings count as an earlier yes.
+- *No*: GeoClue stops and the last position is forgotten; saved places keep working. *My location* asks again.
 
 ### 0.1.11 (2026-12-06): the Moon, updates, very light rain
 
