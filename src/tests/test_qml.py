@@ -266,6 +266,32 @@ class Window(unittest.TestCase):
         mv.setProperty("mapLayer", "temp")
         self.assertEqual(self.win.property("page"), "map")
 
+    def test_moon_moves_along_its_arc(self):
+        """The Moon on the big view's arc follows the time (the view is rebuilt every minute) and,
+        once today's pass is over, waits at the setting end, not at the rise."""
+        import datetime as dt
+        from zoneinfo import ZoneInfo
+        from weathernear import present
+        self.win.setProperty("devDialog", "moon")
+        self.assertTrue(self.wait(lambda: self._find("moonDialog").property("opened")))
+        real = present.present_forecast
+        tz = ZoneInfo("Europe/Warsaw")
+        xs = []
+        try:
+            for h in (12, 15, 17, 21):
+                now = dt.datetime(2026, 12, 12, h, tzinfo=tz).timestamp()
+                present.present_forecast = lambda *a, _n=now, **k: real(*a, **{**k, "now": _n})
+                self.b._rebuild()
+                self.wait(lambda: False, 0.1)
+                img = self._find("moonOnArc")
+                xs.append((img.property("x"), img.property("opacity")))
+        finally:
+            present.present_forecast = real
+        self.assertTrue(xs[0][0] < xs[1][0] < xs[2][0], xs)     # Zakopane: up ~10–18 h, moving right
+        self.assertEqual(xs[2][1], 1)
+        self.assertGreater(xs[3][0], xs[2][0], "after moonset the Moon belongs at the setting end")
+        self.assertLess(xs[3][1], 1)                             # dimmed: below the horizon
+
     def _find(self, name):
         from PySide6.QtCore import QObject
         return self.win.findChild(QObject, name) or self._find_item(self.win.contentItem(), name)

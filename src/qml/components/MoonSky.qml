@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Shapes
 
 // The Moon tile's visual (see weathernear/present.py: present_moon): on the right an arc of the
-// sky from moonrise to moonset with the Moon where it is now (dimmed at the start of the arc while
-// it is below the horizon); along the bottom today + 7 days as small phase images.
+// sky from moonrise to moonset with the Moon where it is now (dimmed while it is below the horizon:
+// at the end of the arc once today's pass is over, at the start before it); along the bottom today + 7 days as small phase images.
 // The phase images are pre-rendered from NASA's LRO maps (tools/gen_moon.py), so the Moon looks
 // like a photograph and only the file name changes with the phase.
 Item {
@@ -33,7 +33,8 @@ Item {
         readonly property real x1: width - 18
         readonly property real yb: height - 4
         readonly property real ht: Math.max(20, Math.min(height - 30, 90))
-        readonly property real p: ms.moon.progress >= 0 ? ms.moon.progress : 0.03
+        // below the horizon: at the setting end once today's pass is over, else waiting at the rise
+        readonly property real p: ms.moon.progress >= 0 ? ms.moon.progress : ms.moon.gone === true ? 0.97 : 0.03
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
@@ -51,6 +52,7 @@ Item {
         }
         Image {
             id: big
+            objectName: "moonOnArc"
             readonly property real d: Math.max(30, Math.min(ms.bigMax, arc.height * 0.42))
             width: d; height: d
             // a quadratic Bézier with the control point in the middle: x is linear in t,

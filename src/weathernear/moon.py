@@ -223,19 +223,31 @@ def rise_set(start, end, lat, lon, step=600):
     return out
 
 
-def sky(now, lat, lon):
+def sky(now, lat, lon, day_start=None):
     """Where the Moon is on today's arc.
-    Returns dict(up, rise, set, progress): when it is up, rise/set bracket now and progress is 0…1;
-    when it is down, rise/set are the next ones and progress is -1. Times are None when the Moon
-    does not rise or set within the search window (polar regions)."""
+    Returns dict(up, rise, set, progress, gone, next_rise):
+    - up: rise/set bracket now and progress is 0…1;
+    - down after a pass that ended today (set ≥ day_start, the local midnight): rise/set are that
+      pass, gone is True and next_rise is the coming rise, so "today in the sky" keeps today's arc
+      with the Moon at its setting end instead of jumping to tomorrow's times;
+    - otherwise down: rise/set are the next ones.
+    progress is -1 whenever it is down. Times are None when the Moon does not rise or set within
+    the search window (polar regions)."""
     ev = rise_set(now - 30 * 3600, now + 54 * 3600, lat, lon)
     up = _above(now, lat, lon) > 0
     after = [(t, k) for t, k in ev if t > now]
+    next_rise = min((t for t, k in after if k == "rise"), default=None)
     if up:
         rise = max((t for t, k in ev if k == "rise" and t <= now), default=None)
         sett = min((t for t, k in after if k == "set"), default=None)
         prog = max(0.0, min(1.0, (now - rise) / (sett - rise))) if rise and sett else -1
-        return {"up": True, "rise": rise, "set": sett, "progress": prog}
-    rise = min((t for t, k in after if k == "rise"), default=None)
+        return {"up": True, "rise": rise, "set": sett, "progress": prog, "gone": False, "next_rise": next_rise}
+    last_set = max((t for t, k in ev if k == "set" and t <= now), default=None)
+    if day_start is not None and last_set is not None and last_set >= day_start:
+        last_rise = max((t for t, k in ev if k == "rise" and t < last_set), default=None)
+        if last_rise is not None:
+            return {"up": False, "rise": last_rise, "set": last_set, "progress": -1, "gone": True,
+                    "next_rise": next_rise}
+    rise = next_rise
     sett = min((t for t, k in after if k == "set" and rise and t > rise), default=None)
-    return {"up": False, "rise": rise, "set": sett, "progress": -1}
+    return {"up": False, "rise": rise, "set": sett, "progress": -1, "gone": False, "next_rise": next_rise}

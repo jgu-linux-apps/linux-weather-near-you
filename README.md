@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.20 (2026-12-12).**
+**Current version: 0.1.21 (2026-12-12).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.20)
+## Features (0.1.21)
 
 - **Location**:
   - Asked first: on the first start the app asks *Show the weather where you are?* before it talks to GeoClue. The answer is remembered and can be changed in *Settings → Privacy*. With *No* the app forgets the last GeoClue position and shows the weather for a place you pick. (People upgrading from 0.1.11 or older are not asked again.)
@@ -33,7 +33,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
   - A small dot marks the other side when it also has something (sleet). The radar stays rain only.
 - **Moon** (a tile on the Now page):
   - Phase name, illuminated part in %, days to the next full or new moon.
-  - Today's arc in the sky with moonrise and moonset and the Moon where it is now.
+  - Today's arc in the sky with moonrise and moonset and the Moon where it is now. After it has set, the arc keeps today's times with the Moon at its setting end and says when it rises next; a time on another day is marked *tomorrow* or *yesterday*.
   - Phases for today and the next 7 days.
   - Click the tile for the big view: a large Moon, moonrise and moonset, age, distance from Earth, the next four phases with dates and the phases for 14 days.
   - Everything is computed on your computer (Meeus' algorithms), no request leaves it. The Moon pictures are rendered from NASA's Lunar Reconnaissance Orbiter maps and mirrored in the southern hemisphere.
@@ -110,10 +110,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.20_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.21_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.20_all.deb
+sudo apt install ./linux-weather-near-you_0.1.21_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -128,6 +128,11 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.21 (2026-12-12): the Moon after moonset
+
+- Moon tile and big view: once the Moon has set, *In the sky today* keeps today's moonrise and moonset with the Moon dimmed at the setting end and the note *has set · rises tomorrow …*. Before, it switched to the next day's times without saying so and parked the Moon at the rise, so it looked as if it had stopped and would set later that evening.
+- Moonrise and moonset times that fall on another day carry *tomorrow* or *yesterday*.
 
 ### 0.1.20 (2026-12-12): rain or snow
 

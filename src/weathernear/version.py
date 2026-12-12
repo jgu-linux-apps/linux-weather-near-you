@@ -1,4 +1,4 @@
-VERSION = "0.1.20"
+VERSION = "0.1.21"
 RELEASE_DATE = "2026-12-12"
 APP_ID = "com.jgu.LinuxWeatherNearYou"
 APP_NAME = "Linux-Weather-Near-You"

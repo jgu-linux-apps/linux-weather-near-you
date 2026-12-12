@@ -419,7 +419,23 @@ def present_moon(now, lat, lon, tz, lang="pl"):
             return T(f"moon.{what}.tomorrow")
         return T(f"moon.{what}.in", n=days)
 
-    sk = moon.sky(now, lat, lon)
+    midnight = datetime(today.year, today.month, today.day, tzinfo=tz).timestamp()
+    sk = moon.sky(now, lat, lon, day_start=midnight)
+
+    def hm_day(t):
+        """HH:MM, with "jutro"/"wczoraj" when the time is not on today's local date."""
+        if not t:
+            return DASH
+        days = (local(t, tz).date() - today).days
+        pre = {1: T("moon.tomorrow") + " ", -1: T("moon.yesterday") + " "}.get(days, "")
+        return pre + hm(t, tz)
+
+    if sk["up"]:
+        where = T("moon.up")
+    elif sk["gone"]:
+        where = T("moon.gone", when=hm_day(sk["next_rise"]))
+    else:
+        where = T("moon.down")
     ill = moon.illumination(now) * 100
     strip = []
     for i in range(14):
@@ -444,8 +460,8 @@ def present_moon(now, lat, lon, tz, lang="pl"):
         "next": upcoming, "strip14": strip,
         "phase": T(f"moon.p{phase}"), "phaseIndex": phase, "soon": soon(),
         "frame": moon.frame(now), "mirror": lat < 0,
-        "up": sk["up"], "progress": sk["progress"],
-        "rise": hm(sk["rise"], tz) if sk["rise"] else DASH, "set": hm(sk["set"], tz) if sk["set"] else DASH,
-        "where": T("moon.up") if sk["up"] else T("moon.down"),
+        "up": sk["up"], "progress": sk["progress"], "gone": sk["gone"],
+        "rise": hm_day(sk["rise"]), "set": hm_day(sk["set"]),
+        "where": where,
         "strip": strip[:8],
     }

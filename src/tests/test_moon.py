@@ -127,6 +127,36 @@ class TileView(unittest.TestCase):
         m = present_moon(ts(2026, 12, 6, 11), -33.87, 151.21, ZoneInfo("Australia/Sydney"), "en")
         self.assertTrue(m["mirror"])
 
+    def test_arc_keeps_todays_pass_after_moonset(self):
+        """Kraków, 12 Dec 2026: up 10:14–18:33. After the set the "today" arc must keep today's
+        times with the Moon at its setting end, not jump to tomorrow's times (which read as
+        "still up, sets at 19:44") with the Moon parked at the rise."""
+        at = lambda h: dt.datetime(2026, 12, 12, h, tzinfo=WAW).timestamp()  # noqa: E731
+        before = present_moon(at(8), 50.06, 19.94, WAW, "pl")
+        self.assertEqual((before["up"], before["gone"], before["rise"], before["set"]), (False, False, "10:14", "18:33"))
+        self.assertEqual(before["where"], "pod horyzontem")
+        p = [present_moon(at(h), 50.06, 19.94, WAW, "pl")["progress"] for h in (11, 13, 15, 17, 18)]
+        self.assertEqual(p, sorted(p))                       # it moves along the arc during the day
+        self.assertTrue(0 < p[0] < 0.15 and 0.85 < p[-1] < 1, p)
+        after = present_moon(at(19), 50.06, 19.94, WAW, "pl")
+        self.assertFalse(after["up"])
+        self.assertTrue(after["gone"])
+        self.assertEqual((after["rise"], after["set"]), ("10:14", "18:33"))
+        self.assertEqual(after["where"], "zaszedł · wschód jutro 10:36")
+        en = present_moon(at(23), 50.06, 19.94, WAW, "en")
+        self.assertEqual(en["where"], "has set · rises tomorrow 10:36")
+
+    def test_set_after_midnight_says_tomorrow(self):
+        """A Moon that rose this evening sets after midnight: its set time carries "jutro"."""
+        m = None
+        for d in range(1, 30):
+            now = dt.datetime(2026, 12, d, 23, 30, tzinfo=WAW).timestamp()
+            m = present_moon(now, 50.06, 19.94, WAW, "pl")
+            if m["up"] and m["rise"][0].isdigit():
+                break
+        self.assertTrue(m["up"])
+        self.assertTrue(m["set"].startswith("jutro "), m["set"])
+
     def test_every_frame_has_an_image(self):
         for i in range(moon.FRAMES):
             self.assertTrue(os.path.isfile(os.path.join(ICONS, f"moon-{i:02d}.png")), i)
