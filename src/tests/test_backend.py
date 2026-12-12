@@ -94,6 +94,26 @@ class BackendFlow(unittest.TestCase):
                 return True
         return False
 
+    # ---- rain / snow switch (0.1.17) ----
+    def test_precip_mode_auto_and_by_hand(self):
+        self.b.start()
+        self.b.useCoordinates("49.299, 19.9489", "Zakopane")
+        self.assertTrue(self.wait(lambda: self.b.view.get("hasData")))
+        seen = []
+        self.b.precipModeChanged.connect(lambda: seen.append(self.b.precipMode))
+        auto = self.b.view["current"]["precipAuto"]
+        self.assertEqual(self.b.precipMode, auto)
+        other = "rain" if auto == "snow" else "snow"
+        self.b.setPrecipMode(other)
+        self.assertEqual(self.b.precipMode, other)
+        self.assertEqual(seen[-1], other)
+        self.b.setPrecipMode("hail")                       # unknown sides are ignored
+        self.assertEqual(self.b.precipMode, other)
+        self.b._rebuild()                                  # a refresh keeps the hand-picked side
+        self.assertEqual(self.b.precipMode, other)
+        self.b.useCoordinates("50.0614, 19.9366", "Kraków")  # another place starts on auto again
+        self.assertTrue(self.wait(lambda: self.b.precipMode == auto))
+
     # ---- in-app location consent (0.1.12) ----
     def fresh(self):
         self.settings.data["location_consent"] = None          # a first start: nothing answered yet

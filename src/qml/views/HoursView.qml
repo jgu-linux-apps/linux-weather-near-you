@@ -9,7 +9,7 @@ GlassCard {
     property string mode: "chart"
     function tr(k) { return App.lang, App.t(k) }
     readonly property var cols: [
-        ["", 70], ["", 40], ["", 200], [(App.view.units || {}).temp || "°C", 64], ["w.feels", 104], ["w.precip", 84], ["%", 56],
+        ["", 70], ["", 40], ["", 200], [(App.view.units || {}).temp || "°C", 64], ["w.feels", 104], [App.precipMode === "snow" ? "pk.snow" : "w.precip", 84], ["%", 56],
         ["w.wind", 150], ["w.clouds", 104], ["w.humidity", 0]
     ]
 
@@ -63,7 +63,7 @@ GlassCard {
                 model: v.cols
                 delegate: Caption {
                     required property var modelData
-                    text: modelData[0].startsWith("w.") ? v.tr(modelData[0]) : modelData[0]
+                    text: modelData[0].startsWith("w.") || modelData[0].startsWith("pk.") ? v.tr(modelData[0]) : modelData[0]
                     Layout.preferredWidth: modelData[1] || -1
                     Layout.fillWidth: modelData[1] === 0
                 }
@@ -118,7 +118,10 @@ GlassCard {
                     Cell { text: row.modelData.condition; color: Theme.fg2; Layout.preferredWidth: 200 }
                     Cell { text: row.modelData.temp + "°"; font.family: Theme.displayFont; font.pixelSize: 16; color: Theme.temp; Layout.preferredWidth: 64 }
                     Cell { text: row.modelData.feels + "°"; color: Theme.feels; Layout.preferredWidth: 104 }
-                    Cell { text: row.modelData.precip + " mm"; color: row.modelData.precipRaw > 0 ? Theme.rain : Theme.fg3; Layout.preferredWidth: 84 }
+                    Cell { readonly property bool sn: App.precipMode === "snow"
+                           text: sn ? row.modelData.snow + " cm" : row.modelData.precip + " mm"
+                           color: (sn ? row.modelData.snowRaw : row.modelData.precipRaw) > 0 ? (sn ? Theme.snow : Theme.rain) : Theme.fg3
+                           Layout.preferredWidth: 84 }
                     Cell { text: row.modelData.chance + "%"; color: row.modelData.chanceRaw >= 30 ? Theme.rain : Theme.fg3; Layout.preferredWidth: 56 }
                     RowLayout {
                         Layout.preferredWidth: 150

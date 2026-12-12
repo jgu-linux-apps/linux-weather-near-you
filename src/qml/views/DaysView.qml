@@ -12,6 +12,7 @@ RowLayout {
     readonly property var d: days.length ? days[Math.min(sel, days.length - 1)] : ({})
     readonly property real lo: Math.min.apply(null, days.map(x => x.loRaw === null ? 99 : x.loRaw).concat([99]))
     readonly property real hi: Math.max.apply(null, days.map(x => x.hiRaw === null ? -99 : x.hiRaw).concat([-99]))
+    readonly property bool snowMode: App.precipMode === "snow"     // the rain/snow switch
     function tr(k) { return App.lang, App.t(k) }
 
     GlassCard {
@@ -21,6 +22,12 @@ RowLayout {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 6; Layout.rightMargin: 4; Layout.bottomMargin: 4
+                Caption { text: v.tr("nav.d14"); Layout.fillWidth: true }
+                PrecipSwitch {}
+            }
             Repeater {
                 model: v.days
                 delegate: AbstractButtonRow {}
@@ -93,9 +100,11 @@ RowLayout {
             ColumnLayout {
                 spacing: 0
                 Layout.preferredWidth: 70
-                Text { text: row.modelData.precipRaw > 0 ? row.modelData.precip + " mm" : "—"; color: Theme.rain
+                Text { text: v.snowMode ? (row.modelData.snowRaw >= 0.1 ? row.modelData.snow + " cm" : "—")
+                                        : (row.modelData.precipRaw > 0 ? row.modelData.precip + " mm" : "—")
+                       color: v.snowMode ? Theme.snow : Theme.rain
                        font.family: Theme.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold }
-                Text { text: row.modelData.chance + "%"; color: Theme.rain; opacity: 0.75; font.family: Theme.uiFont; font.pixelSize: 11 }
+                Text { text: row.modelData.chance + "%"; color: v.snowMode ? Theme.snow : Theme.rain; opacity: 0.75; font.family: Theme.uiFont; font.pixelSize: 11 }
             }
             RowLayout {
                 Layout.preferredWidth: 80
@@ -133,8 +142,10 @@ RowLayout {
                 Layout.fillWidth: true
                 Cell { caption: v.tr("w.feels"); value: v.d.hasFeels ? "↑ " + v.d.feelsHi + "° ↓ " + v.d.feelsLo + "°" : "—"
                        note: v.d.hasFeels ? "" : v.tr("d.feelsNone") }
-                Cell { caption: v.tr("w.precip"); value: (v.d.precip || "—") + " mm"
-                       note: App.tf("w.precip.chance", v.d.chance || "—") + " · " + (v.d.precipHours || "—") + " h" }
+                Cell { caption: v.tr(v.snowMode ? "pk.snow" : "w.precip")
+                       value: v.snowMode ? (v.d.snow || "—") + " cm" : (v.d.precip || "—") + " mm"
+                       note: v.snowMode ? v.tr("w.precip") + " " + (v.d.precip || "—") + " mm · " + App.tf("w.precip.chance", v.d.chance || "—")
+                                        : App.tf("w.precip.chance", v.d.chance || "—") + " · " + (v.d.precipHours || "—") + " h" }
                 Cell { caption: v.tr("w.wind"); value: (v.d.wind || "—") + " " + v.units.wind
                        note: App.tf("w.gusts", (v.d.gusts || "—") + " " + v.units.wind) + " · " + App.tf("w.from", v.d.windDir || "—") }
                 Cell { caption: v.tr("w.clouds"); value: (v.d.clouds || "—") + " %"; note: v.tr("d.cloudsMean") }

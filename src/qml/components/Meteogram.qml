@@ -22,14 +22,21 @@ Item {
 
     readonly property var temp: hours.map(h => h.tempRaw)
     readonly property var feels: hours.map(h => h.feelsRaw)
-    readonly property var precip: hours.map(h => h.precipRaw)
+    // the rain/snow switch: mm of precipitation or cm of fresh snow in the same panel
+    readonly property bool snowMode: App.precipMode === "snow"
+    readonly property color pcol: snowMode ? Theme.snow : Theme.rain
+    readonly property var precip: hours.map(h => snowMode ? h.snowRaw : h.precipRaw)
     readonly property var chance: hours.map(h => h.chanceRaw)
     readonly property var wind: hours.map(h => h.windRaw)
     readonly property var gusts: hours.map(h => h.gustsRaw)
     readonly property bool hasData: C.count(temp) + C.count(precip) + C.count(wind) > 0
     property int hover: -1
 
-    readonly property real headerH: compact ? 44 : 50
+    // Full view: day names get their own row above the hours, so "Jutro, 13 gru" never covers "00".
+    readonly property real dayRowH: compact ? 0 : 16
+    readonly property real headerH: (compact ? 44 : 50) + dayRowH
+    // Full view: each panel keeps a caption strip at its top; lines and labels start below it.
+    readonly property real captionH: compact ? 0 : 16
     readonly property real gap: compact ? 6 : 10
     readonly property real bodyH: height - headerH - 2 * gap
     readonly property real tempH: Math.round(bodyH * (compact ? 0.50 : 0.46))
@@ -40,6 +47,7 @@ Item {
     component PanelBg: Item {
         id: pb
         width: m.width
+        readonly property real lineTop: m.captionH   // separators and the now line skip the caption
         Repeater {
             model: m.n
             delegate: Rectangle {
@@ -54,12 +62,17 @@ Item {
             delegate: Rectangle {
                 required property int index
                 visible: m.hours[index].dayStart && index > 0
-                x: m.leftPad + index * m.step; width: 1; height: pb.height
+                x: m.leftPad + index * m.step; y: pb.lineTop; width: 1; height: pb.height - pb.lineTop
                 color: Theme.hair
             }
         }
-        Rectangle { visible: m.nowIndex >= 0; x: m.xOf(Math.max(0, m.nowIndex)); width: 1.5; height: pb.height
+        Rectangle { visible: m.nowIndex >= 0; x: m.xOf(Math.max(0, m.nowIndex)); y: pb.lineTop; width: 1.5; height: pb.height - pb.lineTop
                     color: Theme.accent; opacity: 0.55 }   // now
+    }
+    // a label on the now column sits on a small card, so the now line runs behind it, not through it
+    component NowBacking: Rectangle {
+        z: -1; anchors.fill: parent; anchors.margins: -2; anchors.leftMargin: -3; anchors.rightMargin: -3
+        radius: 4; color: Theme.popup; opacity: 0.92
     }
     component PanelCaption: Text {
         color: Theme.fg3; font.family: Theme.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
@@ -93,20 +106,33 @@ Item {
                 x: m.leftPad + index * m.step; width: m.step; height: header.height
                 visible: index % m.every === 0
                 Text {
+                    objectName: "hourLabel"
+                    y: m.dayRowH
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: hc.index === m.nowIndex ? m.tr("w.now") : hc.h.hour.slice(0, 2)
+                    // full view: "Teraz" lives in the day-name row, the hour row keeps the hour
+                    text: hc.index === m.nowIndex && m.compact ? m.tr("w.now") : hc.h.hour.slice(0, 2)
                     color: hc.index === m.nowIndex ? Theme.accent : Theme.fg3
                     font.family: Theme.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
                 }
-                WeatherIcon { y: 16; anchors.horizontalCenter: parent.horizontalCenter; name: hc.h.icon; size: m.compact ? 24 : 28 }
+                WeatherIcon { y: m.dayRowH + 16; anchors.horizontalCenter: parent.horizontalCenter; name: hc.h.icon; size: m.compact ? 24 : 28 }
             }
+        }
+        Text {            // "Teraz" on the same row as the day names, centred on the now line (full view)
+            id: nowLabel
+            objectName: "nowLabel"
+            visible: !m.compact && m.nowIndex >= 0 && m.n > 0
+            x: Math.max(0, m.xOf(Math.max(0, m.nowIndex)) - width / 2); y: -1
+            text: m.tr("w.now")
+            color: Theme.accent; font.family: Theme.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
         }
         Repeater {        // day names at midnight (full view)
             model: m.compact ? 0 : m.n
             delegate: Text {
                 required property int index
+                objectName: "dayLabel"
                 visible: m.hours[index].dayStart && index > 0
-                x: m.leftPad + index * m.step + 4; y: -1
+                // a midnight right after "now" moves its name past the "Teraz" label
+                x: Math.max(m.leftPad + index * m.step + 4, nowLabel.visible ? nowLabel.x + nowLabel.width + 10 : 0); y: -1
                 text: m.hours[index].dayName
                 color: Theme.accent; font.family: Theme.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
             }
@@ -118,7 +144,8 @@ Item {
         id: tp
         y: m.headerH + 2; width: m.width; height: m.tempH
         readonly property var r: C.range([m.temp, m.feels], 0.12, 4)
-        function yOf(v) { return 14 + (1 - (v - r.min) / (r.max - r.min)) * (height - 22) }
+        readonly property real topY: 14 + m.captionH     // value labels sit 19 px above a point
+        function yOf(v) { return topY + (1 - (v - r.min) / (r.max - r.min)) * (height - topY - 8) }
         PanelBg { height: tp.height }
         Repeater {
             model: m.compact ? [] : C.ticks(tp.r.min, tp.r.max, 4)
@@ -160,6 +187,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter; y: -19
                     text: m.hours[parent.index].temp + "°"
+                    NowBacking { visible: parent.parent.index === m.nowIndex }
                     color: Theme.fg; font.family: Theme.displayFont; font.pixelSize: 13; font.weight: Font.Medium
                 }
             }
@@ -173,19 +201,22 @@ Item {
         y: tp.y + tp.height + m.gap; width: m.width; height: m.precipH
         readonly property real pmax: Math.max(m.compact ? 1 : 2, C.range([m.precip], 0, 0.1).max)
         readonly property real base: height - 8
-        function yOf(v) { return base - v / pmax * (base - 14) }
-        function yChance(v) { return base - v / 100 * (base - 14) }
+        readonly property real barW: Math.max(2, m.step * 0.62)
+        readonly property real topY: 14 + m.captionH
+        function yOf(v) { return base - v / pmax * (base - topY) }
+        function yChance(v) { return base - v / 100 * (base - topY) }
         PanelBg { height: pp.height }
-        Rectangle { x: m.leftPad; width: m.width - m.leftPad; y: pp.base; height: 1; color: Theme.hair }
+        // the baseline and the cloud strip start at the first point too, like the lines and bars
+        Rectangle { x: m.xOf(0); width: m.width - m.rightPad - m.xOf(0); y: pp.base; height: 1; color: Theme.hair }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: "transparent"; fillColor: Qt.rgba(Theme.rain.r, Theme.rain.g, Theme.rain.b, 0.85)
-                PathSvg { path: C.bars(m.precip, m.xOf, pp.yOf, pp.base, Math.max(2, m.step * 0.62)) }
+                strokeColor: "transparent"; fillColor: m.pcol     // opaque: the now line must not show through a bar
+                PathSvg { path: C.bars(m.precip, m.xOf, pp.yOf, pp.base, pp.barW, m.xOf(0)) }
             }
             ShapePath {
-                strokeColor: Theme.rain; strokeWidth: 1.3; fillColor: "transparent"
+                strokeColor: m.pcol; strokeWidth: 1.3; fillColor: "transparent"
                 strokeStyle: ShapePath.DashLine; dashPattern: [1.5, 2.5]
                 PathSvg { path: C.line(m.chance, m.xOf, pp.yChance) }
             }
@@ -195,7 +226,8 @@ Item {
             delegate: Rectangle {
                 required property int index
                 readonly property var c: m.hours[index].cloudsRaw
-                x: m.leftPad + index * m.step + 0.5; width: m.step - 1; y: pp.base + 3; height: 4; radius: 2
+                x: index === 0 ? m.xOf(0) : m.leftPad + index * m.step + 0.5
+                width: index === 0 ? m.step / 2 - 0.5 : m.step - 1; y: pp.base + 3; height: 4; radius: 2
                 color: Theme.cloud; opacity: c === null || c === undefined ? 0 : 0.1 + c / 100 * 0.75
             }
         }
@@ -205,17 +237,20 @@ Item {
                 required property int index
                 readonly property var v: m.precip[index]
                 visible: index % m.every === 0 && v !== null && v !== undefined && v >= 0.1
-                x: m.xOf(index) - width / 2; y: visible ? pp.yOf(v) - 15 : 0
-                text: m.hours[index].precip
-                color: Theme.rain; font.family: Theme.uiFont; font.pixelSize: 10; font.weight: Font.DemiBold
+                // the first bar is cut at the first point (the now line): its label sits over what is left
+                x: (index === 0 ? m.xOf(0) + pp.barW / 4 : m.xOf(index)) - width / 2; y: visible ? pp.yOf(v) - 15 : 0
+                text: m.snowMode ? m.hours[index].snow : m.hours[index].precip
+                NowBacking { visible: parent.index === m.nowIndex }
+                color: m.pcol; font.family: Theme.uiFont; font.pixelSize: 10; font.weight: Font.DemiBold
             }
         }
-        PanelCaption { x: m.leftPad + 4; y: 0; text: m.tr("chart.precip"); visible: !m.compact }
+        PanelCaption { x: m.leftPad + 4; y: 0; text: m.tr(m.snowMode ? "chart.snow" : "chart.precip"); visible: !m.compact }
+        PrecipSwitch { visible: !m.compact; mini: true; anchors.right: parent.right; anchors.rightMargin: m.rightPad + 2; y: -4 }
         Text {
             readonly property bool none: C.count(m.precip) === 0
             readonly property bool dry: !none && m.precip.every(x => x === null || x === undefined || x < 0.05)
             visible: none || dry
-            anchors.centerIn: parent; text: none ? m.tr("chart.nodata") : m.tr("chart.dry")
+            anchors.centerIn: parent; text: none ? m.tr("chart.nodata") : m.tr(m.snowMode ? "chart.nosnow" : "chart.dry")
             color: Theme.fg3; font.family: Theme.uiFont; font.pixelSize: 12
         }
     }
@@ -286,7 +321,8 @@ Item {
             Text { text: (tip.h.condition || ""); color: Theme.fg2; font.pixelSize: 12 }
             Text { text: (tip.h.temp || "—") + m.units.temp + " · " + m.tr("w.feels").toLowerCase() + " " + (tip.h.feels || "—") + "°"
                    color: Theme.temp; font.pixelSize: 12 }
-            Text { text: (tip.h.precip || "—") + " mm · " + (tip.h.chance || "—") + "%"; color: Theme.rain; font.pixelSize: 12 }
+            Text { text: (m.snowMode ? (tip.h.snow || "—") + " cm" : (tip.h.precip || "—") + " mm") + " · " + (tip.h.chance || "—") + "%"
+                   color: m.pcol; font.pixelSize: 12 }
             Text { text: (tip.h.wind || "—") + " " + m.units.wind + " · " + App.tf("w.gusts", (tip.h.gusts || "—")).toLowerCase() + " · " + (tip.h.windDir || "")
                    color: Theme.wind; font.pixelSize: 12 }
             Text { text: m.tr("w.clouds") + " " + (tip.h.clouds || "—") + "%"; color: Theme.cloud; font.pixelSize: 12 }

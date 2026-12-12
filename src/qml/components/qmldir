@@ -20,3 +20,4 @@ AuroraMenuSeparator 1.0 AuroraMenuSeparator.qml
 MoonSky 1.0 MoonSky.qml
 MoonDialog 1.0 MoonDialog.qml
 ConsentDialog 1.0 ConsentDialog.qml
+PrecipSwitch 1.0 PrecipSwitch.qml

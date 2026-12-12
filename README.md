@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.14 (2026-12-12).**
+**Current version: 0.1.20 (2026-12-12).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.14)
+## Features (0.1.20)
 
 - **Location**:
   - Asked first: on the first start the app asks *Show the weather where you are?* before it talks to GeoClue. The answer is remembered and can be changed in *Settings → Privacy*. With *No* the app forgets the last GeoClue position and shows the weather for a place you pick. (People upgrading from 0.1.11 or older are not asked again.)
@@ -27,6 +27,10 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
   - Precipitation for the next 4 hours in 15-minute steps.
   - 48 hours, hour by hour.
   - 14 days. Days 8–14 are marked as lower confidence.
+- **Rain | Snow switch**, one choice for the whole app (the Precipitation tile, the 48-hour chart and table, 14 days and the map's precipitation layer):
+  - *Snow* shows centimetres of fresh snow: the next 24 hours with the time it falls most, snow on the ground, the next snowy day, and cm per hour and per day.
+  - The switch starts on *Snow* when at least 0.1 cm is forecast for the next 24 hours; a choice by hand holds for that place until the next day.
+  - A small dot marks the other side when it also has something (sleet). The radar stays rain only.
 - **Moon** (a tile on the Now page):
   - Phase name, illuminated part in %, days to the next full or new moon.
   - Today's arc in the sky with moonrise and moonset and the Moon where it is now.
@@ -106,10 +110,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.14_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.20_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.14_all.deb
+sudo apt install ./linux-weather-near-you_0.1.20_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -124,6 +128,15 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.20 (2026-12-12): rain or snow
+
+Release with the 0.1.15–0.1.19 test builds:
+
+- Rain | Snow switch across the app (see Features). Open-Meteo now also gives the daily fresh-snow sum and snow depth, in the same request; the map's grid asks for snowfall in its one request too.
+- 48-hour chart: *Now*, *Tomorrow* and the next day's name share their own row above the hours; the now line and day lines no longer cross the panel captions or the value labels; the first precipitation bar, the baseline and the cloud strip start at the now line.
+- The map icon of the Wind tile sits in the same corner as on the other tiles.
+- Fixed: the daily mean cloud cover in 14 days always showed "—" (it was requested but never read).
 
 ### 0.1.14 (2026-12-12): calm skies
 

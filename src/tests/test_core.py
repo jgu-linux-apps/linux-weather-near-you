@@ -256,6 +256,63 @@ class Present(unittest.TestCase):
         self.assertEqual(v["error"], strings.PL["loc.err.denied"])
 
 
+class Snow(unittest.TestCase):
+    """The rain/snow switch (0.1.17): fresh snow in cm per hour and day, the side the switch starts on."""
+
+    def snowy(self, cm=0.8, depth=0.18):
+        d = copy.deepcopy(FIXTURE)
+        h = d["hourly"]
+        start = h["time"].index(next(t for t in h["time"] if t >= FETCHED - 1800))
+        h["snowfall"] = [0.0] * len(h["time"])
+        for i in range(start + 4, start + 10):            # 6 snowy hours, 4 hours from now
+            h["snowfall"][i] = cm
+        h["snow_depth"] = [depth] * len(h["time"])
+        d["daily"]["snowfall_sum"] = [4.8, 0.0, 0.0, 3.2] + [0.0] * (len(d["daily"]["time"]) - 4)
+        return d
+
+    def test_parse_snow_and_daily_clouds(self):
+        fc = fc_from(self.snowy())
+        self.assertAlmostEqual(fc.daily[0].snowfall_sum, 4.8)
+        self.assertAlmostEqual(fc.hourly[0].snow_depth, 0.18)
+        # cloud_cover_mean was requested but never mapped before 0.1.17 ("—" in 14 days)
+        self.assertEqual(fc.daily[0].cloud_mean, FIXTURE["daily"]["cloud_cover_mean"][0])
+
+    def test_snow_expected_starts_on_snow(self):
+        p = present.present_forecast(fc_from(self.snowy()), None, "pl", now=FETCHED + 60)
+        c = p["current"]
+        self.assertEqual(c["precipAuto"], "snow")
+        self.assertAlmostEqual(c["snow24Raw"], 4.8)
+        self.assertEqual(c["snow24"], "5")
+        self.assertRegex(c["snowPeak"], r"^najwięcej \d\d–\d\d$")
+        self.assertEqual(c["snowDepth"], "pokrywa 18 cm")
+        self.assertEqual(c["snowNext"], "")
+        self.assertEqual(p["days"][0]["snow"], "4,8")
+        self.assertIn("snowRaw", p["hours"][0])
+
+    def test_no_snow_today_names_the_next_snowy_day(self):
+        d = self.snowy(cm=0.0)
+        p = present.present_forecast(fc_from(d), None, "pl", now=FETCHED + 60)
+        c = p["current"]
+        self.assertEqual(c["precipAuto"], "rain")
+        self.assertEqual(c["snowPeak"], "")
+        self.assertEqual(c["snowNext"], "Następny śnieg: wtorek, ok. 3 cm")   # day 3 after Saturday 5 Dec
+        d["daily"]["snowfall_sum"] = [0.0] * len(d["daily"]["time"])
+        c = present.present_forecast(fc_from(d), None, "pl", now=FETCHED + 60)["current"]
+        self.assertEqual(c["snowNext"], "Bez śniegu w najbliższych dniach")
+
+    def test_trace_snow_stays_rain_and_sleet_marks_rain(self):
+        d = self.snowy(cm=0.01)
+        d["hourly"]["precipitation"] = [0.5] * len(d["hourly"]["time"])
+        c = present.present_forecast(fc_from(d), None, "pl", now=FETCHED + 60)["current"]
+        self.assertEqual(c["precipAuto"], "rain")          # 0.06 cm in 24 h is not "snow expected"
+        self.assertTrue(c["rainAlso"])
+
+    def test_snow_en(self):
+        c = present.present_forecast(fc_from(self.snowy()), None, "en", now=FETCHED + 60)["current"]
+        self.assertEqual(c["snowDepth"], "snow cover 18 cm")
+        self.assertTrue(c["snowPeak"].startswith("most "))
+
+
 class Cache(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -557,6 +614,31 @@ class Maps(unittest.TestCase):
         self.assertGreater(self.maps.colour("precip", self.maps.TRACE)[3], 0)
         self.assertEqual(self.maps.colour("precip", 0.0)[3], 0)
         self.assertTrue(all(x["value"] >= 0.2 for x in self.maps.legend("precip")))
+
+    def test_grid_has_snow_in_the_same_request(self):
+        calls = []
+
+        def fake(url, params):
+            calls.append(params)
+            pts = len(params["latitude"].split(","))
+            hourly = {"time": [1, 2], "temperature_2m": [-3.0, -4.0], "precipitation": [0.4, 1.0], "snowfall": [0.3, 1.4],
+                      "wind_speed_10m": [5.0, 6.0], "wind_direction_10m": [90.0, 90.0], "cloud_cover": [100, 100]}
+            return whttp.Response(200, [{"hourly": hourly, "utc_offset_seconds": 3600}] * pts, {})
+        self.maps._grid_cache.clear()
+        g = self.maps.fetch_grid(self.view, get_json=fake, now=1000, disk=False)
+        self.assertIn("snowfall", calls[0]["hourly"].split(","))
+        self.assertEqual(len(calls), 1)                 # one request for rain and snow
+        self.assertEqual(g["snow"][1][0][0], 1.4)
+        self.assertEqual(self.maps.colour("snow", 0.0)[3], 0)
+        self.assertGreater(self.maps.colour("snow", 2.0)[3], 150)
+        # a cached grid from before 0.1.17 (no snow) is fetched again
+        old = dict(g)
+        del old["snow"]
+        self.maps._grid_cache.clear()
+        self.maps._grid_cache[next(iter([(round(self.view.lat0, 1), round(self.view.lon0, 1), round(self.view.span, 1),
+                                          round(self.view.h / self.view.w, 2))]))] = old
+        self.maps.fetch_grid(self.view, get_json=fake, now=1000 + 60, disk=False)
+        self.assertEqual(len(calls), 2)
 
         def bad(url, params):
             return whttp.Response(200, [{"hourly": {}}], {})

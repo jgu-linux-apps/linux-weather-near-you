@@ -19,11 +19,11 @@ CURRENT = ("temperature_2m", "apparent_temperature", "relative_humidity_2m", "de
 HOURLY = ("temperature_2m", "apparent_temperature", "relative_humidity_2m", "dew_point_2m",
           "precipitation_probability", "precipitation", "snowfall", "weather_code", "pressure_msl", "cloud_cover",
           "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "visibility", "wind_speed_10m",
-          "wind_direction_10m", "wind_gusts_10m", "uv_index", "is_day")
+          "wind_direction_10m", "wind_gusts_10m", "uv_index", "is_day", "snow_depth")
 DAILY = ("weather_code", "temperature_2m_max", "temperature_2m_min", "apparent_temperature_max",
          "apparent_temperature_min", "sunrise", "sunset", "daylight_duration", "uv_index_max", "precipitation_sum",
          "precipitation_hours", "precipitation_probability_max", "wind_speed_10m_max", "wind_gusts_10m_max",
-         "wind_direction_10m_dominant", "cloud_cover_mean")
+         "wind_direction_10m_dominant", "cloud_cover_mean", "snowfall_sum")
 
 # API field → our field
 CUR_MAP = {"temperature_2m": "temperature", "apparent_temperature": "apparent", "relative_humidity_2m": "humidity",
@@ -32,13 +32,14 @@ CUR_MAP = {"temperature_2m": "temperature", "apparent_temperature": "apparent", 
            "wind_speed_10m": "wind_speed", "wind_direction_10m": "wind_direction", "wind_gusts_10m": "wind_gusts",
            "visibility": "visibility", "uv_index": "uv_index", "is_day": "is_day"}
 HOUR_MAP = {**CUR_MAP, "precipitation_probability": "precipitation_probability", "cloud_cover_low": "cloud_low",
-            "cloud_cover_mid": "cloud_mid", "cloud_cover_high": "cloud_high"}
+            "cloud_cover_mid": "cloud_mid", "cloud_cover_high": "cloud_high", "snow_depth": "snow_depth"}
 DAY_MAP = {"weather_code": "weather_code", "temperature_2m_max": "temp_max", "temperature_2m_min": "temp_min",
            "apparent_temperature_max": "apparent_max", "apparent_temperature_min": "apparent_min",
            "sunrise": "sunrise", "sunset": "sunset", "daylight_duration": "daylight", "uv_index_max": "uv_max",
            "precipitation_sum": "precipitation_sum", "precipitation_hours": "precipitation_hours",
            "precipitation_probability_max": "precipitation_probability", "wind_speed_10m_max": "wind_max",
-           "wind_gusts_10m_max": "gusts_max", "wind_direction_10m_dominant": "wind_direction"}
+           "wind_gusts_10m_max": "gusts_max", "wind_direction_10m_dominant": "wind_direction",
+           "cloud_cover_mean": "cloud_mean", "snowfall_sum": "snowfall_sum"}
 INT_FIELDS = {"weather_code", "sunrise", "sunset", "time"}
 
 

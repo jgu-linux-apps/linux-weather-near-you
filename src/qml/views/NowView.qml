@@ -19,6 +19,7 @@ Item {
     readonly property var moon: App.view.moon || ({})
     function tr(k) { return App.lang, App.t(k) }
     function series(key) { return hours24.map(h => h[key]) }
+    readonly property bool snowMode: App.precipMode === "snow"     // the rain/snow switch
     // top row: room for the hero card's content, the rest goes to the 24 h meteogram
     readonly property real topH: Math.max(390, Math.min(480, height * 0.52))
 
@@ -36,6 +37,7 @@ Item {
         property string unit
         property string note
         property string badge: "24 h"
+        property bool precipSwitch: false     // the Precipitation tile carries the rain/snow switch
         property real noteRight: 0          // keeps the note clear of a visual on the right (Moon arc)
         // the whole tile reacts, not only its chart area (the Moon on its arc sits above that area)
         property bool clickable: false
@@ -53,8 +55,11 @@ Item {
             spacing: 2
             RowLayout {
                 Layout.fillWidth: true
-                Caption { text: tile.caption; Layout.fillWidth: true }
-                Caption { text: tile.badge; font.letterSpacing: 0.5; opacity: 0.8; visible: tile.width > 200 }
+                // the Precipitation tile: the switch itself is the title ("Deszcz | Śnieg"), so nothing is cut off
+                PrecipSwitch { mini: true; visible: tile.precipSwitch; Layout.topMargin: -3; Layout.bottomMargin: -3 }
+                Caption { text: tile.caption; Layout.fillWidth: true; visible: !tile.precipSwitch }
+                Item { Layout.fillWidth: true; visible: tile.precipSwitch }
+                Caption { text: tile.badge; font.letterSpacing: 0.5; opacity: 0.8; visible: tile.width > 200 && (!tile.precipSwitch || tile.width > 260) }
             }
             Row {
                 spacing: 4
@@ -209,9 +214,13 @@ Item {
             readonly property var tiles: [
                 { key: "feels", map: "temp", caption: v.tr("w.feels"), value: v.cur.feels || "—", unit: v.units.temp,
                   note: (v.cur.feelsNote || "") + " · " + (v.cur.actual || ""), series: "feelsRaw", tint: Theme.feels, minSpan: 4 },
-                { key: "precip", map: "precip", caption: v.tr("w.precip"), value: v.cur.precip || "—", unit: "mm",
-                  note: App.tf("w.precip.chance", v.cur.precipChance || "—") + " · " + App.tf("w.precip.today", v.cur.precipToday || "—"),
-                  series: "precipRaw", tint: Theme.rain, bars: true, min: 0 },
+                v.snowMode
+                ? { key: "precip", map: "precip", caption: v.tr("pk.snow"), value: v.cur.snow24 || "—", unit: "cm",
+                    note: [v.cur.snowPeak || v.cur.snowNext || "", v.cur.snowDepth || ""].filter(x => x).join(" · "),
+                    series: "snowRaw", tint: Theme.snow, bars: true, min: 0 }
+                : { key: "precip", map: "precip", caption: v.tr("w.precip"), value: v.cur.precip || "—", unit: "mm",
+                    note: App.tf("w.precip.chance", v.cur.precipChance || "—") + " · " + App.tf("w.precip.today", v.cur.precipToday || "—"),
+                    series: "precipRaw", tint: Theme.rain, bars: true, min: 0 },
                 { key: "wind", map: "wind", caption: v.tr("w.wind"), value: v.cur.wind || "—", unit: v.units.wind,
                   note: App.tf("w.gusts", (v.cur.gusts || "—") + " " + v.units.wind) + " · " + App.tf("w.from", v.cur.windDir || "—"),
                   series: "windRaw", tint: Theme.wind, minSpan: 5 },
@@ -274,6 +283,7 @@ Item {
                                 required property var modelData
                                 caption: modelData.caption; value: modelData.value; unit: modelData.unit; note: modelData.note
                                 badge: modelData.badge || "24 h"
+                                precipSwitch: modelData.key === "precip"
                                 Layout.columnSpan: modelData.wide ? 2 : 1
                                 readonly property bool isMoon: modelData.key === "moon"
                                 noteRight: isMoon ? width * 0.5 : 0
@@ -284,7 +294,8 @@ Item {
                                 border.color: tl.hovered ? Theme.accent : Theme.glassLine
                                 UiIcon {
                                     visible: !!tl.modelData.map
-                                    anchors { right: parent.right; bottom: parent.bottom; rightMargin: tl.modelData.key === "wind" ? 40 : 0 }
+                                    // same corner in every tile (the wind arrow circle sits higher, centred on the right)
+                                    anchors { right: parent.right; bottom: parent.bottom }
                                     width: 15; height: 15; color: tl.hovered ? Theme.accent : Theme.fg3; name: "map"
                                 }
                                 Loader {                    // only the Moon tile builds its sky
@@ -309,7 +320,7 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     visible: tl.modelData.key === "precip" && tl.vals.every(x => x === null || x < 0.05)
-                                    text: v.tr("chart.dry"); color: Theme.fg3; font.family: Theme.uiFont; font.pixelSize: 12
+                                    text: v.tr(v.snowMode ? "chart.nosnow" : "chart.dry"); color: Theme.fg3; font.family: Theme.uiFont; font.pixelSize: 12
                                 }
                                 Rectangle {
                                     visible: tl.modelData.key === "wind"
@@ -434,7 +445,7 @@ Item {
                 RowLayout {
                     Caption { text: v.tr("w.next24"); Layout.fillWidth: true }
                     Repeater {
-                        model: [[Theme.temp, "w.legend.temp"], [Theme.rain, "w.precip"], [Theme.wind, "w.wind"], [Theme.cloud, "w.clouds"]]
+                        model: [[Theme.temp, "w.legend.temp"], v.snowMode ? [Theme.snow, "pk.snow"] : [Theme.rain, "w.precip"], [Theme.wind, "w.wind"], [Theme.cloud, "w.clouds"]]
                         delegate: Row {
                             required property var modelData
                             spacing: 5

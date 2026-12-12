@@ -14,6 +14,7 @@ from .weathercodes import TRACE_BELOW, describe, is_precip, is_trace
 
 DASH = "—"
 STALE_AFTER = 2 * 3600          # data older than this is flagged in the UI
+SNOW_MIN = 0.1                 # cm: less fresh snow than this does not count as "snow expected"
 WET_QUARTER = 0.05             # mm in 15 min: below that it is not worth announcing
 COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 TEMP_UNITS = {"c": "°C", "f": "°F"}
@@ -241,7 +242,12 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
             first = next(x for x in q if wet(x))
             nowcast_text = T("w.nowcast.starts", time=hm(first.time, tz))
 
+    def day_long(d, i):
+        return T("w.tomorrow").lower() if i == 1 else days_long[local(d.time + 43200, tz).weekday()]
+    snow = present_snow(hours[:24], days, now, tz, n, T, day_long)
+
     cur = {
+        **snow,
         "temp": tt(c.temperature) if c else DASH, "tempRaw": u.t(c.temperature) if c else None,
         "feels": tt(c.apparent) if c else DASH, "feelsDiff": n(u.t_delta(c.apparent - c.temperature)) + "°"
         if c and c.apparent is not None and c.temperature is not None else "",
@@ -288,6 +294,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
                 "temp": tt(h.temperature), "tempRaw": u.t(h.temperature),
                 "feels": tt(h.apparent), "feelsRaw": u.t(h.apparent),
                 "precip": n(h.precipitation, 1), "precipRaw": h.precipitation,
+                "snow": n(h.snowfall, 1), "snowRaw": h.snowfall,
                 "chance": n(h.precipitation_probability), "chanceRaw": h.precipitation_probability,
                 "wind": ww(h.wind_speed), "windRaw": u.w(h.wind_speed),
                 "gusts": ww(h.wind_gusts), "gustsRaw": u.w(h.wind_gusts),
@@ -318,6 +325,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
                 "feelsHi": tt(d.apparent_max), "feelsLo": tt(d.apparent_min),
                 "hasFeels": d.apparent_max is not None or d.apparent_min is not None,
                 "precip": n(d.precipitation_sum, 1), "precipRaw": d.precipitation_sum,
+                "snow": n(d.snowfall_sum, 1), "snowRaw": d.snowfall_sum,
                 "precipHours": n(d.precipitation_hours), "chance": n(d.precipitation_probability),
                 "chanceRaw": d.precipitation_probability,
                 "wind": ww(d.wind_max), "gusts": ww(d.gusts_max), "windDeg": d.wind_direction or 0,
@@ -346,6 +354,37 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
             "grid": T("loc.grid", dist=distance(grid_m, lang), elev=n(fc.elevation)) if grid_m is not None else "",
             "timezone": T("foot.tz", tz=fc.timezone),
         },
+    }
+
+
+def present_snow(hours, days, now, tz, n, T, day_long):
+    """The snow side of the rain/snow switch: fresh snow in the next 24 h, when most of it falls,
+    snow on the ground and the next snowy day. `precipAuto` is the side the switch starts on:
+    "snow" when at least SNOW_MIN cm is forecast for the next 24 hours, else "rain"."""
+    vals = [h.snowfall for h in hours]
+    known = [v for v in vals if v is not None]
+    total = sum(known) if known else None
+    peak = ""
+    if total is not None and total >= SNOW_MIN:
+        # the 3-hour window with the most snow
+        best = max(range(max(1, len(vals) - 2)), key=lambda i: sum(v or 0 for v in vals[i:i + 3]))
+        a, b = hours[best], hours[min(len(hours) - 1, best + 3)]
+        peak = T("w.snow.peak", start=local(a.time, tz).strftime("%H"), end=local(b.time, tz).strftime("%H"))
+    depth = next((h.snow_depth for h in hours if h.snow_depth is not None), None)
+    nxt = ""
+    if total is None or total < SNOW_MIN:
+        later = next(((i, d) for i, d in enumerate(days) if d.time > now and (d.snowfall_sum or 0) >= SNOW_MIN), None)
+        if later:
+            nxt = T("w.snow.next", day=day_long(later[1], later[0]), cm=n(later[1].snowfall_sum, 0 if later[1].snowfall_sum >= 1 else 1))
+        elif any(d.snowfall_sum is not None for d in days):
+            nxt = T("w.snow.none")
+    liquid = any((h.precipitation or 0) >= 0.1 and (h.snowfall or 0) < 0.1 for h in hours)
+    return {
+        "snow24": n(total, 0 if (total or 0) >= 1 or total == 0 else 1), "snow24Raw": total,
+        "snowPeak": peak, "snowNext": nxt,
+        "snowDepth": T("w.snow.depth", cm=n(depth * 100)) if depth is not None and depth >= 0.005 else "",
+        "precipAuto": "snow" if total is not None and total >= SNOW_MIN else "rain",
+        "rainAlso": liquid,
     }
 
 

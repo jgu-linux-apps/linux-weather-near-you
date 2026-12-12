@@ -280,6 +280,76 @@ class Window(unittest.TestCase):
                 return hit
         return None
 
+    def _find_all(self, item, name, out=None):
+        out = [] if out is None else out
+        for ch in item.childItems():
+            if ch.objectName() == name:
+                out.append(ch)
+            self._find_all(ch, name, out)
+        return out
+
+    def test_day_names_do_not_cover_hours(self):
+        """48 h chart: "Jutro, 13 gru" sits in its own row, never on top of an hour label ("00")."""
+        from PySide6.QtCore import QRectF
+        self.win.setProperty("page", "h48")
+        self.wait(lambda: False, 0.3)
+
+        def rects(name):
+            items = [i for i in self._find_all(self.win.contentItem(), name)
+                     if i.isVisible() and i.parentItem() is not None and i.parentItem().isVisible()]
+            return [i.mapRectToScene(QRectF(0, 0, i.width(), i.height())) for i in items]
+        days, hours = rects("dayLabel"), rects("hourLabel")
+        self.assertTrue(days, "no day names on the 48 h chart")
+        now = rects("nowLabel")
+        self.assertEqual(len(now), 1, "one \"Teraz\" label on the 48 h chart")
+        for d in days:                      # "Teraz", "Jutro", "poniedziałek" share one row
+            self.assertEqual(d.top(), now[0].top())
+            self.assertFalse(d.intersects(now[0]))
+        days = days + now
+        self.assertTrue(hours)
+        for d in days:
+            for h in hours:
+                self.assertFalse(d.intersects(h), f"day name {d} covers hour label {h}")
+
+    def _visible_switches(self):
+        return [i for i in self._find_all(self.win.contentItem(), "precipSwitch") if self._shown(i)]
+
+    def _shown(self, item):
+        while item is not None:
+            if not item.isVisible() or item.opacity() < 0.5:     # pages are faded in/out by opacity
+                return False
+            item = item.parentItem()
+        return True
+
+    def test_rain_snow_switch_is_one_state(self):
+        """A–D: the switch on Now (Precipitation tile), 48 h, 14 days and the map all show App.precipMode;
+        a click on the tile's switch flips it everywhere and does not open the map."""
+        self.b.setPrecipMode("rain")
+        self.win.setProperty("page", "now")
+        self.wait(lambda: False, 0.3)
+        tile_sw = self._visible_switches()
+        self.assertEqual(len(tile_sw), 1, "the Precipitation tile has the switch")
+        snow_btn = [i for i in self._find_all(tile_sw[0], "precipSwitch_snow")][0]
+        self._click(snow_btn, snow_btn.width() / 2, snow_btn.height() / 2)
+        self.assertEqual(self.b.precipMode, "snow")
+        self.assertEqual(self.win.property("page"), "now")      # the tile's own tap (open the map) did not fire
+        for page in ("h48", "d14", "map"):
+            self.win.setProperty("page", page)
+            self.wait(lambda: False, 0.3)
+            sws = self._visible_switches()
+            self.assertTrue(sws, f"no rain/snow switch on {page}")
+            self.assertTrue(all(sw.property("snow") for sw in sws), page)
+        mv = self._find("mapView")
+        mv.setProperty("mapLayer", "precip")
+        self.assertEqual(mv.property("fieldLayer"), "snow")
+        self.assertFalse(mv.property("radarOn"))                 # the radar is rain only
+        self.win.setProperty("page", "h48")
+        self.wait(lambda: False, 0.3)
+        rain_btn = [i for i in self._find_all(self._visible_switches()[0], "precipSwitch_rain")][0]
+        self._click(rain_btn, rain_btn.width() / 2, rain_btn.height() / 2)
+        self.assertEqual(self.b.precipMode, "rain")
+        self.assertEqual(mv.property("fieldLayer"), "precip")
+
     def test_location_question_after_no(self):
         """No → the place stays; "My location" asks again; the Aurora question's yes starts GeoClue."""
         self.b.setLocationConsent(False)
@@ -412,6 +482,15 @@ class ChartGeometry(unittest.TestCase):
 
     def test_ticks(self):
         self.assertEqual(self.ev("ticks(-3.2, 7.9, 5)"), [-2, 0, 2, 4, 6])
+
+    def test_first_bar_starts_at_the_now_line(self):
+        """0.1.19: the first bar does not stick out left of the first point (where the lines start)."""
+        d = self.ev("bars([0.5, 1, 0], i => 10 + i * 20, v => 100 - v * 10, 100, 10, 10)")
+        xs = [float(t[1:]) for t in d.split() if t[0] in "ML"]
+        self.assertEqual(min(xs), 10.0)                     # cut at minX: the half right of the line
+        self.assertIn("M25.0 100.0", d)                      # the next bar keeps its full width (25–35)
+        full = self.ev("bars([0.5], i => 10, v => 50, 100, 10)")
+        self.assertIn("M5.0 100.0", full)                    # without minX: centred as before
 
 
 @unittest.skipIf(QApplication is None, "PySide6 not installed")

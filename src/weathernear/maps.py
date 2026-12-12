@@ -140,13 +140,13 @@ def fetch_grid(view, get_json=http.get_json, now=None, disk=True):
     key = (round(view.lat0, 1), round(view.lon0, 1), round(view.span, 1), round(view.h / view.w, 2))
     now = now or time.time()
     hit = _grid_cache.get(key) or _disk_load(key, disk)
-    if hit and now - hit["fetched"] < GRID_TTL:
+    if hit and now - hit["fetched"] < GRID_TTL and "snow" in hit:     # grids from before 0.1.17 have no snow
         _grid_cache[key] = hit
         return hit
     pts = [(la, lo) for la in lats for lo in lons]
     params = {
         "latitude": ",".join(f"{p[0]:.3f}" for p in pts), "longitude": ",".join(f"{p[1]:.3f}" for p in pts),
-        "hourly": "temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover,cape,lightning_potential,weather_code",
+        "hourly": "temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover,cape,lightning_potential,weather_code,snowfall",
         "forecast_hours": 25, "timeformat": "unixtime", "timezone": "auto",
         "wind_speed_unit": "kmh",
     }
@@ -172,7 +172,8 @@ def fetch_grid(view, get_json=http.get_json, now=None, disk=True):
         return out
     res = {"fetched": now, "times": times, "lats": lats, "lons": lons, "utc_offset": data[0].get("utc_offset_seconds", 0),
            "temp": field("temperature_2m"), "precip": field("precipitation"), "wind": field("wind_speed_10m"),
-           "dir": field("wind_direction_10m"), "clouds": field("cloud_cover")}
+           "dir": field("wind_direction_10m"), "clouds": field("cloud_cover"),
+           "snow": field("snowfall")}
     cape, lpi, wc = field("cape"), field("lightning_potential"), field("weather_code")
     # a precipitation code with 0.0 mm (amounts are rounded to 0.1 mm) is drawn as a faint trace
     res["precip"] = [[[TRACE if is_trace(wc[h][i][j], res["precip"][h][i][j]) else res["precip"][h][i][j]
@@ -262,6 +263,9 @@ SCALES = {
     # value, (r, g, b, a)
     "precip": [(0.0, (90, 160, 255, 0)), (0.015, (90, 160, 255, 0)), (TRACE, (110, 170, 255, 60)), (0.05, (100, 165, 255, 70)), (0.2, (80, 160, 255, 120)), (1.0, (40, 110, 240, 170)),
                (3.0, (40, 200, 150, 190)), (6.0, (250, 210, 60, 205)), (12.0, (250, 120, 40, 215)), (25.0, (220, 40, 80, 225))],
+    # fresh snow, cm/h: pale blue to white (1 cm of snow ≈ 1 mm of water, so its own scale)
+    "snow": [(0.0, (200, 215, 255, 0)), (0.05, (200, 215, 255, 0)), (0.1, (190, 205, 255, 90)), (0.5, (160, 185, 255, 140)),
+             (1.0, (130, 160, 250, 175)), (2.0, (210, 220, 255, 205)), (4.0, (250, 252, 255, 225))],
     "temp": [(-20, (90, 60, 200, 150)), (-10, (70, 120, 240, 150)), (0, (110, 200, 250, 145)), (8, (110, 220, 160, 140)),
              (15, (240, 220, 90, 145)), (22, (250, 160, 60, 150)), (30, (235, 70, 60, 160)), (40, (170, 30, 90, 170))],
     "wind": [(0, (120, 200, 220, 0)), (10, (120, 200, 220, 60)), (25, (80, 200, 180, 110)), (45, (240, 200, 80, 140)),

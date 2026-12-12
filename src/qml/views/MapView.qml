@@ -16,7 +16,10 @@ GlassCard {
     readonly property var m: App.map || ({})
     readonly property bool ready: m.state === "ready"
     readonly property var hours: m.hours || []
-    readonly property bool radarOn: mapLayer === "precip" && m.hasRadar === true
+    // the rain/snow switch: the Precipitation layer draws fresh snow (cm/h) on the snow side; radar is rain only
+    readonly property bool snowMode: App.precipMode === "snow"
+    readonly property string fieldLayer: mapLayer === "precip" && snowMode ? "snow" : mapLayer
+    readonly property bool radarOn: mapLayer === "precip" && !snowMode && m.hasRadar === true
     readonly property real minT: radarOn ? -2 : 0
     readonly property real maxT: Math.max(1, hours.length - 1)
     readonly property int h0: Math.max(0, Math.min(hours.length - 2, Math.floor(Math.max(0, tt))))
@@ -55,13 +58,14 @@ GlassCard {
         }
         if (layer === "temp") return n(v, 0) + "°"
         if (layer === "precip") return v < 0.015 ? "0 mm" : v < 0.05 ? "< " + n(0.1, 1) + " mm" : n(v, 1) + " mm"
+        if (layer === "snow") return v < 0.05 ? "0 cm" : n(v, 1) + " cm"
         if (layer === "wind") return n(v, 0) + " km/h"
         if (layer === "clouds") return n(v, 0) + "%"
         return ""
     }
     function valueAt(values) {
-        const arr = values ? values[mapLayer] : null
-        return arr && arr.length > hi ? fmt(mapLayer, arr[hi]) : ""
+        const arr = values ? values[fieldLayer] : null
+        return arr && arr.length > hi ? fmt(fieldLayer, arr[hi]) : ""
     }
 
     onVisibleChanged: if (visible) reload()
@@ -157,7 +161,7 @@ GlassCard {
                     smooth: true; cache: true; asynchronous: true; retainWhileLoading: true
                     readonly property int step: Math.min(5, Math.round(mv.frac * 6))
                     source: mv.ready && mv.m.hasGrid
-                            ? "image://wnyfield/" + mv.mapLayer + "/" + mv.h0 + "/" + step + "/" + mv.m.version : ""
+                            ? "image://wnyfield/" + mv.fieldLayer + "/" + mv.h0 + "/" + step + "/" + mv.m.version : ""
                 }
 
                 // radar (past ~2 h): RainViewer tiles, zoom 7, colour scheme 2, smoothed
@@ -331,6 +335,7 @@ GlassCard {
 
             // layer switcher
             Rectangle {
+                id: layerBox
                 anchors { left: parent.left; top: parent.top; margins: 12 }
                 radius: 12; color: Theme.popup; border.color: Theme.glassLine
                 implicitWidth: layerRow.implicitWidth + 8; implicitHeight: 36
@@ -362,6 +367,14 @@ GlassCard {
                         }
                     }
                 }
+            }
+            // rain / snow for the Precipitation layer (the same switch as everywhere else)
+            Rectangle {
+                visible: mv.mapLayer === "precip"
+                anchors { left: layerBox.right; leftMargin: 8; verticalCenter: layerBox.verticalCenter }
+                radius: 12; color: Theme.popup; border.color: Theme.glassLine
+                implicitWidth: mapSwitch.implicitWidth + 8; implicitHeight: 36
+                PrecipSwitch { id: mapSwitch; anchors.centerIn: parent }
             }
 
             // zoom
@@ -528,7 +541,7 @@ GlassCard {
                 id: leg
                 spacing: 3
                 Layout.preferredWidth: 220
-                readonly property var lg: ((mv.m.legends || {})[mv.mapLayer]) || []
+                readonly property var lg: ((mv.m.legends || {})[mv.fieldLayer]) || []
                 Rectangle {
                     Layout.fillWidth: true; height: 8; radius: 4
                     gradient: Gradient {
@@ -544,7 +557,7 @@ GlassCard {
                            color: Theme.fg3; font.pixelSize: 11 }
                     Item { Layout.fillWidth: true }
                     Text {
-                        text: mv.mapLayer === "precip" ? "mm/h" : mv.mapLayer === "temp" ? "°C" : mv.mapLayer === "wind" ? "km/h"
+                        text: mv.fieldLayer === "snow" ? "cm/h" : mv.mapLayer === "precip" ? "mm/h" : mv.mapLayer === "temp" ? "°C" : mv.mapLayer === "wind" ? "km/h"
                             : mv.mapLayer === "storm" ? mv.tr("map.layer.storm") : "%"
                         color: Theme.fg3; font.pixelSize: 11
                     }

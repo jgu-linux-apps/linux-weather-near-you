@@ -87,13 +87,16 @@ function band(lowVals, highVals, xOf, yOf) {
 }
 
 // bars (precipitation): one rect per value > 0, rounded top omitted for speed
-function bars(values, xOf, yOf, base, width) {
+// minX: nothing is drawn left of it (the lines start at the first point, so does the first bar)
+function bars(values, xOf, yOf, base, width, minX) {
     let d = ""
     for (let i = 0; i < values.length; i++) {
         const v = values[i]
         if (!isNum(v) || v <= 0) continue
-        const x = xOf(i) - width / 2, y = Math.min(yOf(v), base - 1.5)
-        d += `M${f(x)} ${f(base)} L${f(x)} ${f(y)} L${f(x + width)} ${f(y)} L${f(x + width)} ${f(base)} Z `
+        const x1 = xOf(i) + width / 2, y = Math.min(yOf(v), base - 1.5)
+        const x = isNum(minX) ? Math.max(minX, xOf(i) - width / 2) : xOf(i) - width / 2
+        if (x1 - x < 0.5) continue
+        d += `M${f(x)} ${f(base)} L${f(x)} ${f(y)} L${f(x1)} ${f(y)} L${f(x1)} ${f(base)} Z `
     }
     return d
 }

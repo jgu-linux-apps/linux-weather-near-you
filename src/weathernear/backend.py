@@ -49,6 +49,7 @@ class Backend(QObject):
     _mapped = Signal(object)
     lightningChanged = Signal()
     consentRequested = Signal()         # QML opens the "use your location?" question
+    precipModeChanged = Signal()        # the rain/snow switch (one state for the whole app)
     _lightning_done = Signal(object)
 
     def __init__(self, settings=None, cache=None, provider=None, locator_factory=None, parent=None,
@@ -68,6 +69,7 @@ class Backend(QObject):
         self._failures = 0
         self._search = {"query": "", "results": [], "error": "", "busy": False}
         self._view = {}
+        self._precip_manual = None      # (mode, place + local date) picked by hand
         self._loc_view = {}
         self._fetched.connect(self._on_fetched)
         self._searched.connect(self._on_searched)
@@ -433,6 +435,27 @@ class Backend(QObject):
         self._loc_view["mode"] = self.settings.get("location_mode")
         self.changed.emit()
         self.locationChanged.emit()
+        self.precipModeChanged.emit()
+
+    # ---- rain / snow switch -----------------------------------------------------------------
+    def _precip_key(self):
+        """A hand-picked side holds for this place and today; a new place or a new day starts on auto."""
+        if not self.loc:
+            return None
+        return (round(self.loc.lat, 2), round(self.loc.lon, 2), time.strftime("%Y-%m-%d", time.localtime()))
+
+    @Property(str, notify=precipModeChanged)
+    def precipMode(self):
+        m = self._precip_manual
+        if m and m[1] == self._precip_key():
+            return m[0]
+        return (self._view.get("current") or {}).get("precipAuto", "rain")
+
+    @Slot(str)
+    def setPrecipMode(self, mode):
+        if mode in ("rain", "snow"):
+            self._precip_manual = (mode, self._precip_key())
+            self.precipModeChanged.emit()
 
     # ---- QML API -------------------------------------------------------------------------
     @Property("QVariantMap", notify=changed)
@@ -762,7 +785,7 @@ class Backend(QObject):
         if g:
             def series(lat, lon):
                 return {k: [maps.sample(g, k, h, lat, lon) for h in range(len(g["times"]))]
-                        for k in ("temp", "precip", "wind", "clouds", "storm")}
+                        for k in ("temp", "precip", "snow", "wind", "clouds", "storm") if k in g}
             for t in base.get("towns", []):
                 t["values"] = series(t["lat"], t["lon"])
             values = series(self.loc.lat, self.loc.lon) if self.loc else {}

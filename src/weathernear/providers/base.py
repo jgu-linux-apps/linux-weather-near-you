@@ -50,6 +50,7 @@ class Hour:
     wind_gusts: Optional[float] = None
     uv_index: Optional[float] = None
     is_day: Optional[bool] = None
+    snow_depth: Optional[float] = None         # m of snow on the ground
 
 
 @dataclass
@@ -71,6 +72,7 @@ class Day:
     gusts_max: Optional[float] = None
     wind_direction: Optional[float] = None
     cloud_mean: Optional[float] = None         # %
+    snowfall_sum: Optional[float] = None       # cm of fresh snow
 
 
 @dataclass

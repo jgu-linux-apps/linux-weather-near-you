@@ -31,6 +31,7 @@ QtObject {
     readonly property color temp: dark ? "#fb923c" : "#ff7a45"
     readonly property color feels: dark ? "#fdba74" : "#c2410c"
     readonly property color rain: dark ? "#60a5fa" : "#3b82f6"
+    readonly property color snow: dark ? "#c7d7ff" : "#6f7ff0"          // fresh snow (its own colour next to rain)
     readonly property color wind: dark ? "#2dd4bf" : "#0d9488"
     readonly property color cloud: dark ? "#94a3b8" : "#64748b"
     readonly property color good: "#22c55e"
