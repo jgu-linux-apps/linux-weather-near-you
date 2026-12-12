@@ -47,9 +47,20 @@ ApplicationWindow {
     Binding { target: Theme; property: "dark"; value: App.theme === "dark" || (App.theme === "system" && System.dark) }
     Binding { target: Theme; property: "animate"; value: win.animating }
     readonly property string skyNow: win.devSky || (App.view.current && App.view.current.sky) || "clouds"
-    // 24 frames/s only where motion is fast (rain, snow) and only while you work in this window
+    readonly property var curNow: App.view.current || ({})
+    readonly property string heroSky: win.devSky || win.curNow.sky || "clouds"
+    // --sky shows its rain/snow in the hero too; otherwise only while it rains or snows now
+    readonly property bool heroPrecip: win.devSky !== "" || !!win.curNow.precipNow
+    readonly property bool heroWet: win.heroPrecip && (win.heroSky === "rain" || win.heroSky === "storm" || win.heroSky === "snow")
+    // 24 frames/s only while something falls (the window's short burst, or rain/snow in the hero)
+    // and only while you work in this window
     Binding { target: Theme; property: "fps"
-              value: win.active && (win.skyNow === "rain" || win.skyNow === "storm" || win.skyNow === "snow") ? 24 : 12 }
+              value: win.active && (backdrop.particlesActive || win.heroWet) ? 24 : 12 }
+    // a new forecast replays the window's short weather effects
+    readonly property var fetchedAt: win.curNow.time || ""
+    onFetchedAtChanged: backdrop.replay()
+    // …and so does showing the window again (from the tray, after minimizing)
+    onAnimatingChanged: if (animating) backdrop.replay()
     Timer {                       // the animation clock: stops with `animating`, so a hidden window costs nothing
         interval: Math.round(1000 / Theme.fps)
         repeat: true
@@ -91,10 +102,13 @@ ApplicationWindow {
         anchors.fill: parent
 
         SkyBackground {
+            id: backdrop
             anchors.fill: parent
             cornerRadius: win.rounded ? Theme.windowRadius : 0
             objectName: "sky"
             sky: win.skyNow
+            burst: true                 // rain/snow/lightning over the whole window: a few seconds only
+            Component.onCompleted: replay()
         }
 
         TitleBar {
@@ -227,6 +241,8 @@ ApplicationWindow {
 
                 NowView {
                     anchors.fill: parent
+                    heroSky: win.heroSky
+                    heroPrecip: win.heroPrecip
                     onDayClicked: (i) => { daysView.sel = i; win.page = "d14" }
                     onOpenMap: (layer) => { mapView.mapLayer = layer; win.page = "map" }
                     onOpenMoon: moonDialog.open()

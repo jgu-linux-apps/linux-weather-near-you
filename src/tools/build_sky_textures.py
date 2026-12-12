@@ -24,14 +24,14 @@ def tiled(size, x, y, draw):
 rnd = random.Random(7)
 S = 192
 body = ""
-for _ in range(26):                       # rain streaks: vertical, slanted by the QML layer
-    x, y, ln = rnd.uniform(0, S), rnd.uniform(0, S), rnd.uniform(14, 26)
-    a = rnd.uniform(0.35, 0.7)
+for _ in range(24):                       # rain streaks: short and thin, slanted by the QML layer
+    x, y, ln = rnd.uniform(0, S), rnd.uniform(0, S), rnd.uniform(6, 12)
+    a = rnd.uniform(0.3, 0.6)
     body += tiled(S, x, y, lambda X, Y: f'<line x1="{X:.1f}" y1="{Y:.1f}" x2="{X:.1f}" y2="{Y + ln:.1f}" stroke="white" '
-                                        f'stroke-opacity="{a:.2f}" stroke-width="1.2" stroke-linecap="round"/>')
+                                        f'stroke-opacity="{a:.2f}" stroke-width="0.9" stroke-linecap="round"/>')
 write("rain.svg", S, body)
 
-for name, count, rmin, rmax in (("snow-near", 14, 2.2, 3.6), ("snow-far", 30, 0.9, 1.8)):
+for name, count, rmin, rmax in (("snow-near", 12, 1.3, 2.1), ("snow-far", 24, 0.6, 1.1)):
     flakes = [(rnd.uniform(0, S), rnd.uniform(0, S), rnd.uniform(rmin, rmax), rnd.uniform(0.6, 0.95)) for _ in range(count)]
     # white flakes for the dark theme, blue-grey ones (white rim) for the light sky where white would vanish
     for suffix, fill, stroke in (("", "white", ""), ("-light", "#8ea3c4", ' stroke="white" stroke-opacity=".8" stroke-width=".6"')):
@@ -40,11 +40,11 @@ for name, count, rmin, rmax in (("snow-near", 14, 2.2, 3.6), ("snow-far", 30, 0.
         write(f"{name}{suffix}.svg", S, body)
 
 S2 = 256
-for name, count in (("stars-a.svg", 34), ("stars-b.svg", 26)):
+for name, count in (("stars-a.svg", 9), ("stars-b.svg", 7)):    # sparse: text stays readable over them
     body = ""
     for _ in range(count):
-        x, y, r = rnd.uniform(0, S2), rnd.uniform(0, S2), rnd.choice((0.6, 0.8, 0.8, 1.0, 1.3))
-        a = rnd.uniform(0.5, 1.0)
+        x, y, r = rnd.uniform(0, S2), rnd.uniform(0, S2), rnd.choice((0.5, 0.7, 0.7, 0.9, 1.1))
+        a = rnd.uniform(0.4, 0.85)
         body += tiled(S2, x, y, lambda X, Y: f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{r}" fill="white" fill-opacity="{a:.2f}"/>')
     write(name, S2, body)
 # ---- soft shapes, rasterised once by QtSvg (smooth on every GPU; vector radial gradients in

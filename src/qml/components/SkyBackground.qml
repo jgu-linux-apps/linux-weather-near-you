@@ -19,6 +19,24 @@ Item {
     readonly property real t: Theme.t
     readonly property var stops: Theme.sky(sky)
     readonly property bool rainy: sky === "rain" || sky === "storm"
+    readonly property bool wet: rainy || sky === "snow"
+    // rain/snow may fall at all (the hero card: only while it rains or snows now)
+    property bool precip: true
+    // burst mode (the window backdrop): rain, snow and lightning play for a few seconds after
+    // replay() — page load, a new fetch, another sky — then fade out. Timed by the shared clock
+    // Theme.t, so it costs no frames of its own and stops with the animations switch.
+    property bool burst: false
+    property real burstHold: 5.0
+    property real burstFade: 1.5
+    property real burstStart: -1000
+    function replay() { burstStart = Theme.t }
+    onSkyChanged: replay()
+    readonly property real effects: !precip ? 0
+        : !burst ? 1
+        : !Theme.animate ? 0
+        : Math.max(0, Math.min(1, 1 - (t - burstStart - burstHold) / burstFade))
+    // something moves fast enough to want the higher frame rate
+    readonly property bool particlesActive: wet && effects > 0
     function phase(period) { return (t / period) % 1 }                     // 0…1 saw-tooth
     function wave(period) { return Math.sin(t / period * 2 * Math.PI) }    // −1…1
     function tex(name) { return System.root + "icons/sky/" + name + ".svg" }
@@ -157,35 +175,44 @@ Item {
             y: -tile + p * tile
         }
         Item {
-            visible: root.rainy
+            objectName: "rainLayer"
+            visible: root.rainy && root.effects > 0
             anchors.fill: parent
             rotation: 12
-            scale: 1.15
-            opacity: Theme.dark ? 0.55 : 0.75
+            scale: 1.08
+            // the window's short burst must be seen; the hero card's steady rain stays subtle
+            opacity: (root.burst ? (Theme.dark ? 0.95 : 1.0) : (Theme.dark ? 0.42 : 0.6)) * root.effects
             TileFall { source: root.tex("rain"); period: 0.52 }
             TileFall { source: root.tex("rain"); tile: 128; period: 0.8; opacity: 0.6 }
         }
         Item {
-            visible: root.sky === "snow"
+            objectName: "snowLayer"
+            visible: root.sky === "snow" && root.effects > 0
             anchors.fill: parent
-            opacity: Theme.dark ? 0.8 : 1
+            opacity: (root.burst ? 1.0 : (Theme.dark ? 0.7 : 0.9)) * root.effects
             TileFall { source: root.tex("snow-far" + (Theme.dark ? "" : "-light")); period: 16; drift: 40; opacity: 0.7 }
             TileFall { source: root.tex("snow-near" + (Theme.dark ? "" : "-light")); tile: 256; period: 11; drift: -60 }
         }
 
-        // ---- night: two star fields twinkling out of phase, the moon, aurora ribbons drifting
+        // ---- night: two sparse star fields twinkling gently out of phase (few and dim: text must
+        // stay readable over them), the moon, aurora ribbons drifting
         Item {
             visible: root.sky === "night"
             anchors.fill: parent
-            Image {
-                anchors.fill: parent; fillMode: Image.Tile; sourceSize: Qt.size(256, 256)
-                source: root.tex("stars-a")
-                opacity: (Theme.dark ? 0.62 : 0.45) + 0.28 * root.wave(8.4)
-            }
-            Image {
-                anchors.fill: parent; fillMode: Image.Tile; sourceSize: Qt.size(256, 256)
-                source: root.tex("stars-b")
-                opacity: 0.6 - 0.3 * root.wave(10.6)
+            Item {
+                objectName: "stars"
+                anchors.fill: parent
+                opacity: root.inCard ? 0.6 : 1
+                Image {
+                    anchors.fill: parent; fillMode: Image.Tile; sourceSize: Qt.size(256, 256)
+                    source: root.tex("stars-a")
+                    opacity: (Theme.dark ? 0.42 : 0.32) + 0.1 * root.wave(8.4)
+                }
+                Image {
+                    anchors.fill: parent; fillMode: Image.Tile; sourceSize: Qt.size(256, 256)
+                    source: root.tex("stars-b")
+                    opacity: 0.34 - 0.1 * root.wave(10.6)
+                }
             }
             Item {
                 width: stage.width; height: stage.height
@@ -193,8 +220,10 @@ Item {
                 Glow { tone: "green"; opacity: Theme.dark ? 0.24 : 0.32; cx: stage.width * 0.30; cy: stage.height * 0.10; rad: stage.width * 0.42 }
                 Glow { tone: "violet"; opacity: Theme.dark ? 0.20 : 0.24; cx: stage.width * 0.58; cy: stage.height * 0.02; rad: stage.width * 0.34 }
             }
-            Glow { tone: "moon"; opacity: 0.35; cx: stage.width * 0.66; cy: stage.height * 0.05; rad: 130 }
+            // the window's moon; the hero card leaves it out (its weather icon already shows the moon)
+            Glow { visible: !root.inCard; tone: "moon"; opacity: 0.35; cx: stage.width * 0.66; cy: stage.height * 0.05; rad: 130 }
             Rectangle {
+                visible: !root.inCard
                 x: stage.width * 0.66 - 22; y: stage.height * 0.05 - 22; width: 44; height: 44; radius: 22
                 gradient: Gradient { GradientStop { position: 0; color: "#fffaf0" } GradientStop { position: 1; color: "#f3e7c9" } }
             }
@@ -224,11 +253,11 @@ Item {
 
         // ---- storm: a rare double flash, every ~18 s (from the clock, no timers of its own)
         Rectangle {
-            visible: root.sky === "storm"
+            visible: root.sky === "storm" && root.effects > 0
             anchors.fill: parent
             color: Theme.dark ? "#c4b5fd" : "white"
-            readonly property real s: (root.t % 18)
-            opacity: s > 7.0 && s < 7.12 ? 0.42 : s > 7.3 && s < 7.38 ? 0.25 : s > 15.0 && s < 15.15 ? 0.35 : 0
+            readonly property real s: root.burst ? root.t - root.burstStart + 5.5 : (root.t % 18)   // burst: one double flash 1.5 s in
+            opacity: root.effects * (s > 7.0 && s < 7.12 ? 0.42 : s > 7.3 && s < 7.38 ? 0.25 : s > 15.0 && s < 15.15 ? 0.35 : 0)
         }
     }
 }

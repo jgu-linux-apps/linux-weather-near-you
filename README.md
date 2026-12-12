@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.12 (2026-12-06).**
+**Current version: 0.1.14 (2026-12-12).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.12)
+## Features (0.1.14)
 
 - **Location**:
   - Asked first: on the first start the app asks *Show the weather where you are?* before it talks to GeoClue. The answer is remembered and can be changed in *Settings → Privacy*. With *No* the app forgets the last GeoClue position and shows the weather for a place you pick. (People upgrading from 0.1.11 or older are not asked again.)
@@ -106,10 +106,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.12_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_0.1.14_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.12_all.deb
+sudo apt install ./linux-weather-near-you_0.1.14_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -124,6 +124,12 @@ bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<v
 ```
 
 ## Version history
+
+### 0.1.14 (2026-12-12): calm skies
+
+- Night after sunset: day or night now follows the current time against today's sunrise and sunset, not the moment of the last fetch, so afternoon data no longer keeps the sun and its rays up in the evening.
+- Rain, snow and lightning over the whole window play for a few seconds, clearly visible (start, new forecast, change of weather, showing the window again) and then fade out. Only the main weather card keeps rain or snow falling, and only while it actually rains or snows.
+- Smaller, subtler raindrops and snowflakes; far fewer and dimmer stars at night, so the text stays readable.
 
 ### 0.1.12 (2026-12-06): location only with your yes
 

@@ -11,6 +11,8 @@ Item {
     signal openMap(string layer)
     signal openMoon()
     readonly property var cur: App.view.current || ({})
+    property string heroSky: cur.sky || "clouds"      // Main passes --sky through
+    property bool heroPrecip: !!cur.precipNow
     readonly property var units: App.view.units || ({ temp: "°C", wind: "km/h" })
     readonly property var hours24: (App.view.hours || []).slice(0, 24)
     readonly property var days: App.view.days || []
@@ -94,7 +96,9 @@ Item {
                 anchors.margins: 1
                 inCard: true
                 cornerRadius: Theme.radius - 1
-                sky: v.cur.sky || "clouds"
+                objectName: "heroSky"
+                sky: v.heroSky
+                precip: v.heroPrecip         // continuous rain/snow here, only while it falls now
             }
             // readability: a soft glass veil, denser behind the text on the left
             Rectangle {

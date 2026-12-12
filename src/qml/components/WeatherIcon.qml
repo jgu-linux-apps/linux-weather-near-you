@@ -51,12 +51,12 @@ Item {
                 // flakes sway a little as they fall; drops fall straight (slanted)
                 x: (16 + index * 7.5 + (flake ? 1.4 * Math.sin((p + index * 0.3) * 2 * Math.PI) : 0)) * w.k
                 y: (31 + (index % 2) * 3 + p * (flake ? 12 : 10)) * w.k
-                width: flake ? 3.6 * w.k : (fine ? 1.8 : 2.4) * w.k
-                height: flake ? width : (fine ? 4 : 6.5) * w.k
+                width: flake ? 2.6 * w.k : (fine ? 1.2 : 1.6) * w.k
+                height: flake ? width : (fine ? 2.8 : 4.4) * w.k
                 radius: width / 2
                 rotation: flake ? 0 : 15
                 color: flake ? "#93c5fd" : (w.name === "storm" ? "#60a5fa" : "#3b82f6")
-                opacity: p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1
+                opacity: 0.85 * (p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1)
             }
         }
 

@@ -195,6 +195,29 @@ class Present(unittest.TestCase):
         self.assertEqual(cur["nowcast"], strings.PL["w.nowcast.dry"])
         self.assertFalse(cur["trace"])
 
+    def test_night_after_sunset_even_with_afternoon_data(self):
+        """Cached data fetched in the afternoon (is_day=1) must not keep the sun up after sunset."""
+        d = copy.deepcopy(FIXTURE)
+        d["current"]["weather_code"] = 2                      # partly cloudy: sun by day
+        sunset, sunrise = FIXTURE["daily"]["sunset"][0], FIXTURE["daily"]["sunrise"][0]
+        cur = present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]
+        self.assertTrue(cur["isDay"])
+        self.assertEqual((cur["icon"], cur["sky"]), ("partly-day", "sun"))
+        for now in (sunset + 60, sunset + 5 * 3600, sunrise - 600):   # evening, late evening, before dawn
+            cur = present.present_forecast(fc_from(d), None, "pl", now=now)["current"]
+            self.assertFalse(cur["isDay"], now)
+            self.assertEqual((cur["icon"], cur["sky"]), ("partly-night", "night"), now)
+        # without sunrise/sunset (polar day/night) the provider's flag decides
+        self.assertTrue(present.is_day_now(sunset + 60, None, type("C", (), {"is_day": True})()))
+        self.assertFalse(present.is_day_now(FETCHED, None, type("C", (), {"is_day": False})()))
+
+    def test_precip_now_only_when_it_rains_or_snows(self):
+        d = copy.deepcopy(FIXTURE)
+        self.assertFalse(present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]["precipNow"])
+        for code, mm in ((61, 0.0), (73, 0.4), (3, 0.5)):
+            d["current"]["weather_code"], d["current"]["precipitation"] = code, mm
+            self.assertTrue(present.present_forecast(fc_from(d), None, "pl", now=FETCHED)["current"]["precipNow"], code)
+
     def test_missing_shows_dash(self):
         d = copy.deepcopy(FIXTURE)
         d["current"]["wind_speed_10m"] = None

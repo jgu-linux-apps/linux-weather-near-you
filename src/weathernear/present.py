@@ -169,6 +169,17 @@ def present_location(loc, lang="pl", error=None, locating=False):
     }
 
 
+def is_day_now(now, today, current):
+    """Day or night *now*: from today's sunrise/sunset, not from the provider's `is_day`, which
+    belongs to the moment of the fetch. Cached data from the afternoon must not keep a sun in the
+    sky after sunset. Without sunrise/sunset (polar day/night) the provider's flag decides."""
+    if today is not None and today.sunrise and today.sunset and today.time <= now < today.time + 86400:
+        return today.sunrise <= now < today.sunset
+    if current is not None and current.is_day is not None:
+        return bool(current.is_day)
+    return True
+
+
 def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
     """Everything the three views and the footer show, or None without a forecast.
     Raw values (…Raw) are in display units and stay None when the provider gave none, so charts
@@ -193,7 +204,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
     today = days[0] if days else None
 
     c = fc.current
-    cur_is_day = c.is_day if c and c.is_day is not None else True
+    cur_is_day = is_day_now(now, today, c)
     desc = describe(c.weather_code if c else None, cur_is_day)
     h0 = hours[0] if hours else None
     # the model's code says precipitation, its amount is below 0.1 mm: "< 0,1 mm", not "0,0"
@@ -236,6 +247,8 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         if c and c.apparent is not None and c.temperature is not None else "",
         "feelsNote": feels_note, "actual": T("w.actual", t=tt(c.temperature) + "°") if c else "",
         "condition": condition, "trace": trace_now, "icon": desc["icon"], "sky": desc["sky"], "isDay": cur_is_day,
+        # rain/snow falls inside the hero card only while it actually rains or snows now
+        "precipNow": bool(c and (is_precip(c.weather_code) or (c.precipitation or 0) >= TRACE_BELOW)),
         "hi": tt(today.temp_max) if today else DASH, "lo": tt(today.temp_min) if today else DASH,
         "sunrise": hm(today.sunrise, tz) if today else DASH, "sunset": hm(today.sunset, tz) if today else DASH,
         "humidity": n(c.humidity) if c else DASH, "dew": tt(c.dew_point) + "°" if c else DASH,

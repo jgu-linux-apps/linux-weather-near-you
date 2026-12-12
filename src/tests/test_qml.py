@@ -125,6 +125,33 @@ class Window(unittest.TestCase):
         self.b.setAnimations(True)
         self.assertTrue(self.wait(lambda: self.prop("animating") is False), "hidden → stopped")
 
+    def test_window_weather_effects_play_briefly(self):
+        """Rain over the whole window plays a few seconds (replay) and fades; the hero card keeps
+        rain only while it rains now."""
+        from PySide6.QtCore import QMetaObject, QObject
+        back = self.win.findChild(QObject, "sky")
+        self.assertTrue(back.property("burst"))
+        self.win.setProperty("devSky", "rain")
+        self.assertTrue(self.wait(lambda: back.property("effects") == 1.0))
+        self.assertTrue(back.property("particlesActive"))
+        # move the burst's start back past hold + fade instead of waiting for it
+        back.setProperty("burstStart", back.property("t") - back.property("burstHold") - back.property("burstFade") - 0.1)
+        self.assertTrue(self.wait(lambda: back.property("effects") == 0))
+        self.assertFalse(back.property("particlesActive"))
+        self.assertFalse(self._find("rainLayer").property("visible"))
+        QMetaObject.invokeMethod(back, "replay")
+        self.assertTrue(self.wait(lambda: back.property("effects") == 1.0), "replay() brings the effects back")
+        # the hero: with --sky its rain shows; with real data only when precipNow
+        hero = self._find("heroSky")
+        self.assertTrue(hero.property("precip"))
+        self.assertFalse(hero.property("burst"))
+        self.win.setProperty("devSky", "")
+        self.assertTrue(self.wait(lambda: hero.property("precip") is False), "fixture: dry now")
+        self.assertEqual(hero.property("effects"), 0)
+        self.b.setAnimations(False)
+        self.win.setProperty("devSky", "snow")
+        self.assertTrue(self.wait(lambda: back.property("effects") == 0), "animations off: no window effects")
+
     def test_close_to_tray_without_tray_keeps_window(self):
         self.system.trayAvailable = lambda: False          # no StatusNotifier host (as here, isolated bus)
         self.b.setCloseToTray(True)
