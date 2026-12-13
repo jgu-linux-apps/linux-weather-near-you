@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 0.1.21 (2026-12-12).**
+**Current version: 1.0.0 (2026-12-13).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -10,7 +10,7 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
 
 ![icon](src/icons/hicolor/scalable/apps/linux-weather-near-you.svg)
 
-## Features (0.1.21)
+## Features (1.0.0)
 
 - **Location**:
   - Asked first: on the first start the app asks *Show the weather where you are?* before it talks to GeoClue. The answer is remembered and can be changed in *Settings → Privacy*. With *No* the app forgets the last GeoClue position and shows the weather for a place you pick. (People upgrading from 0.1.11 or older are not asked again.)
@@ -88,7 +88,20 @@ Part of the **JGu Linux Apps** series. Created by: JGu · Supported by Claude.
   - These are model-based hints, not official warnings.
 - **Dock icon with the temperature**: while the app runs, the dock icon carries the current temperature in a badge, drawn for the light or dark system theme; the plain icon comes back when the app quits (option in Settings).
 - The map shows the value of the layer at your place and next to each town.
-- The top bar menu has fold-out 3-day and 7-day forecasts.
+- The top bar menu has fold-out 3-day and 7-day forecasts, and a *Desktop widget* check item that switches the widget on or off.
+- **Desktop widget** (GNOME Shell extension, see below): a small, medium or large weather card on the desktop.
+
+## Desktop widget
+
+The package also installs a GNOME Shell extension, **Weather Near You widget** (`weather-near-you-widget@jgu`, GNOME Shell 51). It puts a weather card on the wallpaper, under the windows, in the Aurora light or dark look of the system:
+
+- **Small**: place, temperature, sky, today's high and low.
+- **Medium**: now (feels like, wind, precipitation) and 5 days.
+- **Large**: now, a 24-hour chart (temperature line, rain or snow bars) and 7 days with their low–high range.
+- Drag the card anywhere (it remembers the spot and its monitor). Click it to open the app. Right-click for the size, the app and the widget settings (size, background opacity, put it back).
+- The widget never goes online and never sees your location. After each update the app writes what the card shows (place name, weather, no coordinates) to `~/.cache/linux-weather-near-you/widget.json`; the widget only reads that file. While the app is closed it keeps the last data, moves *now* along the forecast hours and shows the age of the data after 2 hours.
+
+To switch it on: install the package, log out and in again (on Wayland GNOME Shell only loads new extensions at login), then enable *Weather Near You widget* in the Extensions app. Later you can switch it off and on again from the app's top bar menu (*Desktop widget*); the item appears once the extension is installed. With the *Desktop Icons NG* extension on, its desktop window covers the card.
 
 Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` full screen, `Ctrl+Q` quit.
 
@@ -110,10 +123,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_0.1.21_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_1.0.0_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_0.1.21_all.deb
+sudo apt install ./linux-weather-near-you_1.0.0_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -125,9 +138,16 @@ cd src
 dbus-run-session -- python3 -m unittest discover -s tests   # Qt tests need PySide6, run them on a private bus
 ./linux-weather-near-you --debug          # run from the source tree
 bash tools/build_deb.sh                   # build dist/linux-weather-near-you_<version>_all.deb
+tools/widget-nested/run.sh /tmp/wny-test  # desktop widget in a headless, isolated GNOME Shell (needs 4 GB free)
 ```
 
 ## Version history
+
+### 1.0.0 (2026-12-13): a weather widget on the desktop
+
+- New GNOME Shell extension *Weather Near You widget* in the same package: a small, medium or large Aurora card on the desktop, under the windows (see *Desktop widget*). Built over four test builds (0.1.22 snapshot for the widget, 0.1.23 medium card, 0.1.24 all sizes, menu and settings, 0.1.25 on/off in the top bar menu).
+- The top bar menu has *Desktop widget*: untick it to switch the widget off, tick it to bring it back (through GNOME Shell, like the Extensions app; the choice stays after a new login).
+- The app writes `~/.cache/linux-weather-near-you/widget.json` after each update, only when something changed, with no coordinates.
 
 ### 0.1.21 (2026-12-12): the Moon after moonset
 
@@ -277,4 +297,3 @@ Release with everything from the 0.1.4–0.1.10 test builds below, plus:
 
 - A second forecast source (MET Norway), once its terms are accepted.
 - Autostart and start minimized.
-- Optional in-app question about using your location on first start, with a remembered answer.

@@ -547,6 +547,18 @@ class TrayMenu(unittest.TestCase):
             impl.a_show.trigger()
             impl.a_quit.trigger()
             self.assertEqual(got, ["show", "quit"])
+            # "Desktop widget": hidden without the GNOME Shell extension, a check item with it
+            self.assertEqual(impl.a_widget.text(), "Desktop widget")
+            self.assertFalse(impl.a_widget.isVisible())
+            impl.set_widget(True, True)
+            self.assertTrue(impl.a_widget.isVisible())
+            self.assertTrue(impl.a_widget.isChecked())
+            asked = []
+            tray.widget.set_enabled = asked.append
+            impl.a_widget.trigger()                   # the user unticks it
+            self.assertEqual(asked, [False])
+            impl.set_widget(True, True)               # the shell's answer, not a click: no new call
+            self.assertEqual(asked, [False])
             tray.hide()
             b.shutdown()
 

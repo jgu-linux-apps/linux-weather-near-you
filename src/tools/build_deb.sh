@@ -23,6 +23,16 @@ install -d "$ROOT/usr/lib/$PKG" "$ROOT/etc/xdg/autostart"
 install -m 755 packaging/icon-watch.sh "$ROOT/usr/lib/$PKG/icon-watch.sh"
 install -m 644 "packaging/$PKG-icon.desktop" "$ROOT/etc/xdg/autostart/$PKG-icon.desktop"
 install -m 644 icons/hicolor/scalable/apps/*.svg "$ROOT/usr/share/icons/hicolor/scalable/apps/"
+# GNOME Shell extension: the desktop widget (reads the snapshot the app writes, never goes online)
+WIDGET_UUID=weather-near-you-widget@jgu
+WIDGET_DIR="$ROOT/usr/share/gnome-shell/extensions/$WIDGET_UUID"
+install -d "$WIDGET_DIR/lib" "$WIDGET_DIR/schemas"
+install -m 644 widget-extension/extension.js widget-extension/prefs.js widget-extension/stylesheet.css "$WIDGET_DIR/"
+install -m 644 widget-extension/lib/*.js "$WIDGET_DIR/lib/"
+install -m 644 widget-extension/schemas/*.gschema.xml "$WIDGET_DIR/schemas/"
+sed "s/\"version-name\": \"[^\"]*\"/\"version-name\": \"$VERSION\"/" widget-extension/metadata.json > "$WIDGET_DIR/metadata.json"
+chmod 644 "$WIDGET_DIR/metadata.json"
+glib-compile-schemas "$WIDGET_DIR/schemas"
 install -m 644 README.md "$ROOT/usr/share/doc/$PKG/README.md"
 install -m 644 packaging/copyright "$ROOT/usr/share/doc/$PKG/copyright"
 install -m 644 LICENSE "$ROOT/usr/share/doc/$PKG/LICENSE"
@@ -45,7 +55,9 @@ Description: Weather Near You - weather for your exact location
  is and lets you pick a place by hand, search by name or enter coordinates.
  Data from Open-Meteo (CC BY 4.0) with the source and fetch time next to it;
  works offline with the last data. Aurora light/dark look, Polish and
- English interface.
+ English interface. Includes a GNOME Shell desktop widget
+ (weather-near-you-widget@jgu): a small, medium or large weather card on the
+ desktop that shows what the app last fetched; enable it in Extensions.
  Created by: JGu. Supported by Claude.
 EOF
 

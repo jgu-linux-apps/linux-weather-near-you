@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.weather-near-you-widget" path="/org/gnome/shell/extensions/weather-near-you-widget/">
+    <key name="size" type="s">
+      <choices><choice value="small"/><choice value="medium"/><choice value="large"/></choices>
+      <default>'medium'</default>
+      <summary>Card size</summary>
+    </key>
+    <key name="opacity" type="i">
+      <range min="30" max="100"/>
+      <default>100</default>
+      <summary>Opacity of the card's glass, in percent</summary>
+    </key>
+    <key name="position" type="(ii)">
+      <default>(-1, -1)</default>
+      <summary>Card position on the desktop (global coordinates); -1 = top left of the work area</summary>
+    </key>
+  </schema>
+</schemalist>

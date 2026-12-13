@@ -249,7 +249,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
     cur = {
         **snow,
         "temp": tt(c.temperature) if c else DASH, "tempRaw": u.t(c.temperature) if c else None,
-        "feels": tt(c.apparent) if c else DASH, "feelsDiff": n(u.t_delta(c.apparent - c.temperature)) + "°"
+        "feels": tt(c.apparent) if c else DASH, "feelsRaw": u.t(c.apparent) if c else None, "feelsDiff": n(u.t_delta(c.apparent - c.temperature)) + "°"
         if c and c.apparent is not None and c.temperature is not None else "",
         "feelsNote": feels_note, "actual": T("w.actual", t=tt(c.temperature) + "°") if c else "",
         "condition": condition, "trace": trace_now, "icon": desc["icon"], "sky": desc["sky"], "isDay": cur_is_day,
@@ -320,7 +320,8 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
             daylight = T("w.daylight", h=mins // 60, m=mins % 60)
         hrs = [hour_row(h, 1) for h in fc.hourly if local(h.time, tz).date() == dt.date()]
         return {"label": day_label(d, i), "date": f"{dt.day} {months[dt.month - 1]}",
-                "dayLong": days_long[dt.weekday()], "icon": de["icon"], "condition": T("cond." + de["condition"]),
+                "dayLong": days_long[dt.weekday()], "dayShort": days_short[dt.weekday()],
+                "dateIso": dt.date().isoformat(), "icon": de["icon"], "condition": T("cond." + de["condition"]),
                 "hi": tt(d.temp_max), "lo": tt(d.temp_min), "hiRaw": u.t(d.temp_max), "loRaw": u.t(d.temp_min),
                 "feelsHi": tt(d.apparent_max), "feelsLo": tt(d.apparent_min),
                 "hasFeels": d.apparent_max is not None or d.apparent_min is not None,
@@ -348,7 +349,7 @@ def present_forecast(fc, loc=None, lang="pl", now=None, units=None):
         "moon": present_moon(now, fc.lat, fc.lon, tz, lang),
         "meta": {
             "provider": "Open-Meteo.com", "providerUrl": "https://open-meteo.com/", "license": "CC BY 4.0",
-            "model": T("foot.model", model=fc.model), "fetched": fetched_txt,
+            "model": T("foot.model", model=fc.model), "fetched": fetched_txt, "fetchedAt": fc.fetched_at,
             "fetchedLine": T("foot.fetched", time=fetched_txt), "stale": now - fc.fetched_at > STALE_AFTER,
             "staleText": T("st.stale", time=fetched_txt),
             "grid": T("loc.grid", dist=distance(grid_m, lang), elev=n(fc.elevation)) if grid_m is not None else "",

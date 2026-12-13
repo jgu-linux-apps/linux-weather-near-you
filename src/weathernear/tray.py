@@ -19,7 +19,7 @@ from PySide6.QtCore import QObject, QPointF, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from . import strings
+from . import shellext, strings
 from .paths import cache_dir, data_root
 from .version import PKG
 
@@ -113,6 +113,8 @@ class Tray(QObject):
         backend.changed.connect(self.update)
         backend.locationChanged.connect(self.update)
         backend.settingsChanged.connect(self._apply_settings)
+        # "Desktop widget" on/off (the GNOME Shell extension); the item shows only when it is installed
+        self.widget = shellext.WidgetSwitch(on_change=self._widget_changed)
         self._apply_settings()
 
     @staticmethod
@@ -139,7 +141,12 @@ class Tray(QObject):
             return
         if self.impl is not None:
             self.impl.retranslate()
+            self.impl.set_widget(self.widget.available, self.widget.enabled)
             self.update()
+
+    def _widget_changed(self):
+        if self.impl is not None:
+            self.impl.set_widget(self.widget.available, self.widget.enabled)
 
     def summary(self):
         v = self.backend.view or {}
@@ -163,6 +170,7 @@ class Tray(QObject):
         if self.impl is not None:
             self.impl.close()
             self.impl = None
+        self.widget.close()
 
     def take_activation_token(self):
         """The XDG activation token of the last click in the panel (Wayland), or None."""
@@ -205,11 +213,16 @@ class _AyatanaImpl:
         self.i_refresh.connect("activate", lambda *_: tray.backend.refreshNow())
         self.i_quit = Gtk.MenuItem.new_with_label("")
         self.i_quit.connect("activate", lambda *_: tray.quitRequested.emit())
+        self.i_widget = Gtk.CheckMenuItem.new_with_label("")
+        self._widget_sync = False
+        self.i_widget.connect("toggled", self._on_widget_toggled)
         menu.append(self.i_show)
         menu.append(self.i_refresh)
+        menu.append(self.i_widget)
         menu.append(Gtk.SeparatorMenuItem())
         menu.append(self.i_quit)
         menu.show_all()
+        self.i_widget.set_visible(False)
         self.menu = menu                             # keep a reference for the whole run
         self.ind.set_menu(menu)
         # middle click (and left click where the host supports it) shows the window
@@ -252,6 +265,18 @@ class _AyatanaImpl:
         t, self.token = self.token, None
         return t
 
+    def _on_widget_toggled(self, item):
+        if not self._widget_sync:
+            self.tray.widget.set_enabled(item.get_active())
+
+    def set_widget(self, available, enabled):
+        self._widget_sync = True                 # a change from the shell, not a click
+        try:
+            self.i_widget.set_active(enabled)
+        finally:
+            self._widget_sync = False
+        self.i_widget.set_visible(available)
+
     def _icon_name(self, glyph):
         name = f"wny-tray-{glyph}-{ICON_REV}"
         dst = os.path.join(self.icon_dir, name + ".svg")
@@ -266,6 +291,7 @@ class _AyatanaImpl:
         t = self.tray._t
         self.i_show.set_label(t("tray.show"))
         self.i_refresh.set_label(t("action.refresh"))
+        self.i_widget.set_label(t("tray.widget"))
         self.i_quit.set_label(t("action.quit"))
         for n, item in self.i_days.items():
             item.set_label(t(f"tray.days{n}"))
@@ -322,6 +348,10 @@ class _QtImpl:
         self.a_show.triggered.connect(lambda: tray.showWindow.emit())
         self.a_refresh = self.menu.addAction("")
         self.a_refresh.triggered.connect(lambda: tray.backend.refreshNow())
+        self.a_widget = self.menu.addAction("")
+        self.a_widget.setCheckable(True)
+        self.a_widget.setVisible(False)
+        self.a_widget.triggered.connect(lambda on: tray.widget.set_enabled(on))   # clicks only, not setChecked
         self.menu.addSeparator()
         self.a_quit = self.menu.addAction("")
         self.a_quit.triggered.connect(lambda: tray.quitRequested.emit())
@@ -334,9 +364,14 @@ class _QtImpl:
         t = self.tray._t
         self.a_show.setText(t("tray.show"))
         self.a_refresh.setText(t("action.refresh"))
+        self.a_widget.setText(t("tray.widget"))
         self.a_quit.setText(t("action.quit"))
         for n, sub in self.sub_days.items():
             sub.setTitle(t(f"tray.days{n}"))
+
+    def set_widget(self, available, enabled):
+        self.a_widget.setChecked(enabled)
+        self.a_widget.setVisible(available)
 
     def _on_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):

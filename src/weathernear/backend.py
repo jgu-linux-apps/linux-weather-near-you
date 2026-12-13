@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from . import alerts, geocoding, http, lightning, maps, notify, places_db, present, strings
+from . import alerts, geocoding, http, lightning, maps, notify, places_db, present, strings, widget
 from .cache import ForecastCache
 from .config import Settings
 from .geo import distance_km, parse_coords, valid
@@ -69,6 +69,7 @@ class Backend(QObject):
         self._failures = 0
         self._search = {"query": "", "results": [], "error": "", "busy": False}
         self._view = {}
+        self.widget = widget.Writer()          # snapshot for the GNOME desktop widget
         self._precip_manual = None      # (mode, place + local date) picked by hand
         self._loc_view = {}
         self._fetched.connect(self._on_fetched)
@@ -433,6 +434,8 @@ class Backend(QObject):
         self._view["alerts"] = self._alerts_view(lang)
         self._loc_view = present.present_location(self.loc, lang, self.loc_error, self.locating)
         self._loc_view["mode"] = self.settings.get("location_mode")
+        if self.forecast is not None:
+            self.widget.update(self._view, self._loc_view.get("name", ""), lang)
         self.changed.emit()
         self.locationChanged.emit()
         self.precipModeChanged.emit()

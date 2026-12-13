@@ -1,0 +1,9 @@
+{
+  "uuid": "weather-near-you-widget@jgu",
+  "name": "Weather Near You widget",
+  "description": "A weather card on the desktop, under the windows, from the Weather Near You app.\n\n* Small, medium or large card in the Aurora light/dark look\n* Drag it anywhere; click it to open the app\n* Never goes online and never sees your location: it shows what the app last fetched, with its age\n\nRequires the linux-weather-near-you app.",
+  "shell-version": ["51"],
+  "url": "https://github.com/jgu-linux-apps/linux-weather-near-you",
+  "version-name": "1.0.0",
+  "settings-schema": "org.gnome.shell.extensions.weather-near-you-widget"
+}
