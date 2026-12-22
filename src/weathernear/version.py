@@ -1,5 +1,5 @@
-VERSION = "1.0.0"
-RELEASE_DATE = "2026-12-13"
+VERSION = "1.0.1"
+RELEASE_DATE = "2026-12-22"
 APP_ID = "com.jgu.LinuxWeatherNearYou"
 APP_NAME = "Linux-Weather-Near-You"
 PKG = "linux-weather-near-you"

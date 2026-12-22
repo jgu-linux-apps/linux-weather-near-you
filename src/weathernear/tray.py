@@ -25,7 +25,7 @@ from .version import PKG
 
 log = logging.getLogger(__name__)
 SIZES = (16, 22, 24, 32, 48, 64)
-ICON_REV = 1          # bump when the tray artwork changes: the AppIndicator extension caches icons by name
+ICON_REV = 2          # bump when the tray artwork changes: the AppIndicator extension caches icons by name
 
 
 # ---- Qt fallback artwork --------------------------------------------------------------------
@@ -282,7 +282,8 @@ class _AyatanaImpl:
         dst = os.path.join(self.icon_dir, name + ".svg")
         if not os.path.exists(dst):
             try:
-                shutil.copyfile(os.path.join(data_root(), "icons", "weather", f"{glyph}.svg"), dst)
+                # tray variant: outlined so it reads on a light and a dark top bar (tools/make_tray_icons.py)
+                shutil.copyfile(os.path.join(data_root(), "icons", "weather-tray", f"{glyph}.svg"), dst)
             except OSError as e:
                 log.warning("tray icon copy failed: %s", e)
         return name

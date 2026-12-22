@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 1.0.0 (2026-12-13).**
+**Current version: 1.0.1 (2026-12-22).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -123,10 +123,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_1.0.0_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_1.0.1_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_1.0.0_all.deb
+sudo apt install ./linux-weather-near-you_1.0.1_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -142,6 +142,12 @@ tools/widget-nested/run.sh /tmp/wny-test  # desktop widget in a headless, isolat
 ```
 
 ## Version history
+
+### 1.0.1 (2026-12-22): tray icon on a light top bar
+
+- The tray weather icon reads on a light top bar too (e.g. the Aurora theme in light mode): clouds get a darker
+  outline, fog lines and rain or snow drops are darker and the Moon is outlined. The icons are made from the
+  app's glyphs by `tools/make_tray_icons.py` (`icons/weather-tray/`); the app window and the desktop widget are unchanged.
 
 ### 1.0.0 (2026-12-13): a weather widget on the desktop
 
