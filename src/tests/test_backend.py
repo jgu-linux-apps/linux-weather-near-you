@@ -23,6 +23,24 @@ from weathernear.providers import openmeteo  # noqa: E402
 with open(os.path.join(HERE, "fixtures", "openmeteo_krakow.json"), encoding="utf-8") as _f:
     FIXTURE = json.load(_f)
 
+DAY = 86400
+
+
+def fixture_for(now):
+    """FIXTURE moved by whole days so its "current" time is the nearest to now.
+
+    The backend drops hours and days that are already over, using the real
+    clock, so a fixed recording expires. Whole days keep hourly steps on the
+    hour and daily entries at local midnight."""
+    d = copy.deepcopy(FIXTURE)
+    shift = round((now - d["current"]["time"]) / DAY) * DAY
+    d["current"]["time"] += shift
+    for section, keys in (("minutely_15", ("time",)), ("hourly", ("time",)),
+                          ("daily", ("time", "sunrise", "sunset"))):
+        for k in keys:
+            d[section][k] = [t + shift for t in d[section][k]]
+    return d
+
 
 class FakeProvider:
     id = "open-meteo"
@@ -39,7 +57,8 @@ class FakeProvider:
             self.gate.wait(5)
         if self.fail:
             raise self.fail
-        return openmeteo.parse(copy.deepcopy(FIXTURE), lat, lon, fetched_at=time.time()), None
+        now = time.time()
+        return openmeteo.parse(fixture_for(now), lat, lon, fetched_at=now), None
 
 
 class FakeLocator:
