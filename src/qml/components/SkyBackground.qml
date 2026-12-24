@@ -229,26 +229,51 @@ Item {
             }
         }
 
-        // ---- fog: soft bands drifting (strip twice as wide → seamless)
-        Item {
-            visible: root.sky === "fog"
-            width: stage.width * 2; height: stage.height
-            x: -root.phase(90) * stage.width
-            opacity: Theme.dark ? 0.16 : 0.75
+        // ---- fog: a haze that thickens towards the ground and three banks drifting over it at
+        // different speeds. The banks are noise pictures (tools/build_fog_textures.py) with no
+        // outline of their own; two copies side by side make each loop seamless. In a card the banks
+        // fade out before its top and bottom edge, because the card clips square, not rounded.
+        component FogBank: Item {
+            id: fb
+            objectName: "fogBank"
+            property string tone: "far"
+            property real span: 1.4              // width of one copy, in stage widths (at least 1)
+            property real period: 120            // seconds to drift by one copy
+            property real start: 0               // where in the loop it begins
+            property real rise: 0                // slow up-and-down movement, in stage heights
+            property real from: 0
+            property real tall: 1
+            width: stage.width * span; height: stage.height * tall
+            x: -((root.t / period + start) % 1) * width
+            y: stage.height * (from + rise * root.wave(period * 0.4))
             Repeater {
-                model: 6
-                delegate: Rectangle {
+                model: 2
+                delegate: Image {
                     required property int index
-                    x: (index % 3) * stage.width * 0.66 + (index >= 3 ? stage.width : 0) - stage.width * 0.1
-                    y: stage.height * (0.18 + (index % 3) * 0.26)
-                    width: stage.width * 0.9; height: stage.height * 0.16; radius: height / 2
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: "transparent" }
-                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.75) }
-                        GradientStop { position: 1; color: "transparent" }
-                    }
+                    objectName: "fogCopy"
+                    x: index * fb.width; width: fb.width; height: fb.height
+                    source: System.root + "icons/sky/fog-" + fb.tone + ".png"
+                    smooth: true
                 }
             }
+        }
+        Item {
+            objectName: "fogLayer"
+            visible: root.sky === "fog"
+            anchors.fill: parent
+            // white fog behind white text: keep it thin in the dark theme
+            opacity: Theme.dark ? 0.25 : 0.95
+            Rectangle {
+                anchors.fill: parent
+                radius: root.inCard ? root.cornerRadius : 0
+                gradient: Gradient {
+                    GradientStop { position: 0.25; color: Qt.rgba(0.93, 0.95, 0.98, 0) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0.93, 0.95, 0.98, 0.35) }
+                }
+            }
+            FogBank { tone: "far"; span: 1.3; period: 210; from: root.inCard ? 0.02 : -0.12; tall: 0.75; rise: 0.015; opacity: 0.6 }
+            FogBank { tone: "far"; span: 1.9; period: 170; start: 0.45; from: root.inCard ? 0.16 : 0.18; tall: 0.8; rise: 0.02; opacity: 0.7 }
+            FogBank { tone: "near"; span: 1.6; period: 100; start: 0.2; from: root.inCard ? 0.14 : 0.30; tall: 0.85; rise: 0.015; opacity: 0.9 }
         }
 
         // ---- storm: a rare double flash, every ~18 s (from the clock, no timers of its own)

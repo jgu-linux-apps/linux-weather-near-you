@@ -15,9 +15,11 @@ Item {
     readonly property real side: Math.min(width, height)
     readonly property real k: side / 48
     readonly property real t: live ? Theme.t : 0
-    readonly property string base: !live ? name
+    // the big fog glyph draws its own soft wisps also when nothing moves; small ones keep the plain lines
+    readonly property bool wisps: animated && name === "fog"
+    readonly property string base: wisps ? "_base-fog" : !live ? name
         : (name === "rain" || name === "drizzle" || name === "sleet" || name === "snow") ? "_base-rain"
-        : name === "storm" ? "_base-storm" : name === "fog" ? "_base-fog" : name
+        : name === "storm" ? "_base-storm" : name
     readonly property bool floats: name === "clouds" || name === "partly-day" || name === "partly-night" || name === "moon"
     width: size
     height: size
@@ -70,15 +72,18 @@ Item {
             opacity: s < 1.8 ? 0 : s < 1.9 ? 1 : s < 2.0 ? 0.25 : s < 2.6 ? 1 : (3 - s) / 0.4
         }
 
-        // fog lines drifting
+        // fog: wisps soft on every side, centred under the cloud and swaying out of step
         Repeater {
-            model: w.live && w.name === "fog" ? 3 : 0
-            delegate: Rectangle {
+            model: w.wisps ? 3 : 0
+            delegate: Image {
                 required property int index
-                x: (10 + index * 2 + 1.5 * (1 + Math.sin(w.t / (4.4 + index) * 2 * Math.PI))) * w.k
-                y: (31 + index * 5) * w.k
-                width: (28 - index * 4) * w.k; height: 2.4 * w.k; radius: height / 2
-                color: "#94a3b8"
+                objectName: "fogWisp"
+                source: System.root + "icons/sky/fog-wisp.png"
+                smooth: true
+                width: [42, 35, 26][index] * w.k; height: 5.2 * w.k
+                x: (23.5 + 1.8 * Math.sin((w.t / (7 + 2 * index) + index * 0.37) * 2 * Math.PI)) * w.k - width / 2
+                y: (30 + index * 4.6) * w.k
+                opacity: 1 - index * 0.17
             }
         }
     }

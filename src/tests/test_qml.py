@@ -152,6 +152,47 @@ class Window(unittest.TestCase):
         self.win.setProperty("devSky", "snow")
         self.assertTrue(self.wait(lambda: back.property("effects") == 0), "animations off: no window effects")
 
+    def test_fog_banks_cover_the_view_and_loop(self):
+        """Fog shows only for the fog sky, every bank covers the full width at any moment of its
+        loop, and it stays (standing still) with animations off."""
+        self.win.setProperty("devSky", "fog")
+        self.b.setAnimations(False)
+        for name in ("sky", "heroSky"):
+            back = self._find(name)
+            layer = self._find_item(back, "fogLayer")
+            self.assertTrue(self.wait(lambda: layer.property("visible")))
+            banks = self._find_all(layer, "fogBank")
+            self.assertEqual(len(banks), 3)
+            self.assertEqual(len({b.property("period") for b in banks}), 3, "different speeds")
+            for bank in banks:
+                w = bank.property("width")
+                self.assertGreaterEqual(w, layer.property("width"), "two copies must always cover the view")
+                self.assertTrue(-w <= bank.property("x") <= 0)
+                imgs = self._find_all(bank, "fogCopy")
+                self.assertEqual([i.property("x") for i in imgs], [0, w])
+                for i in imgs:
+                    self.assertTrue(self.wait(lambda: i.property("implicitWidth") == 1024))
+                if name == "heroSky":        # the card clips square: nothing may reach its round corners
+                    self.assertGreaterEqual(bank.property("y"), 0)
+                    self.assertLessEqual(bank.property("y") + bank.property("height"), layer.property("height"))
+        self.win.setProperty("devSky", "clouds")
+        self.assertTrue(self.wait(lambda: not layer.property("visible")))
+
+    def test_fog_pictures_have_no_edges(self):
+        """The fog pictures fade out at the top and bottom and their left and right edges meet."""
+        from PySide6.QtGui import QImage
+        for name in ("fog-far", "fog-near", "fog-wisp"):
+            img = QImage(os.path.join(ROOT, "icons", "sky", name + ".png"))
+            self.assertFalse(img.isNull(), name)
+            w, h = img.width(), img.height()
+
+            def alpha(x, y):
+                return img.pixelColor(x, y).alpha()
+            for x in range(0, w, 16):
+                self.assertLessEqual(max(alpha(x, 0), alpha(x, h - 1)), 2, name)
+            for y in range(0, h, 4):
+                self.assertLessEqual(abs(alpha(0, y) - alpha(w - 1, y)), 4, name)
+
     def test_close_to_tray_without_tray_keeps_window(self):
         self.system.trayAvailable = lambda: False          # no StatusNotifier host (as here, isolated bus)
         self.b.setCloseToTray(True)

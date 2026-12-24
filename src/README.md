@@ -1,6 +1,6 @@
 # Linux-Weather-Near-You (linux-weather-near-you)
 
-**Current version: 1.0.1 (2026-12-22).**
+**Current version: 1.0.2 (2026-12-24).**
 
 In Polish the app is called **Pogoda Blisko Ciebie**.
 
@@ -123,10 +123,10 @@ Keyboard: `Ctrl+R` refresh, `Ctrl+L` choose place, `Ctrl+1…5` views, `F11` ful
 
 ## Install
 
-Download `linux-weather-near-you_1.0.1_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
+Download `linux-weather-near-you_1.0.2_all.deb` from the [Releases](https://github.com/jgu-linux-apps/linux-weather-near-you/releases) page, then:
 
 ```bash
-sudo apt install ./linux-weather-near-you_1.0.1_all.deb
+sudo apt install ./linux-weather-near-you_1.0.2_all.deb
 ```
 
 All dependencies (PySide6, Qt Quick modules) come from the Ubuntu archive.
@@ -142,6 +142,12 @@ tools/widget-nested/run.sh /tmp/wny-test  # desktop widget in a headless, isolat
 ```
 
 ## Version history
+
+### 1.0.2 (2026-12-24): fog that looks like fog
+
+- The fog backdrop (window and the big card on the Now page) is now three soft, uneven banks drifting at different speeds over a haze that thickens towards the ground. Before, it was a row of bands with visible rounded ends.
+- The big fog icon has soft wisps centred under the cloud instead of solid bars. With animations off, fog looks the same, only still.
+- The light fog sky is a little greyer, so the fog shows on it.
 
 ### 1.0.1 (2026-12-22): tray icon on a light top bar
 

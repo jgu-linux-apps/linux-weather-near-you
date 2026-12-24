@@ -46,7 +46,7 @@ QtObject {
         const light = {
             sun: ["#9fd3ff", "#cfe8ff", "#f7efff", "#fff1e6"], clouds: ["#b8c8e0", "#dfe6f2", "#efeaf7", "#f4f1fa"],
             rain: ["#8fa3c0", "#b7c3d6", "#d7d4e6", "#e4e1ee"], storm: ["#5d6680", "#7e86a0", "#a39fbd", "#b9b3cf"],
-            snow: ["#d7e6f7", "#eef3fa", "#f8f5ff", "#fbf9ff"], fog: ["#cfd3dc", "#e2e4ea", "#efedf3", "#f4f2f7"],
+            snow: ["#d7e6f7", "#eef3fa", "#f8f5ff", "#fbf9ff"], fog: ["#b4bccb", "#c6ccd8", "#d3d6e0", "#dcdde6"],
             night: ["#3b3a7a", "#6b5fa8", "#c4a8d8", "#e0cbe6"]
         }
         const darkSky = {
